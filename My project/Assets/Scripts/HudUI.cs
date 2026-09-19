@@ -267,7 +267,7 @@ public class HudUI : MonoBehaviour
     }
 
     /// <summary>
-    /// 사망하면 화면을 어둡게 덮고 GAME OVER / RESTART? 를 띄운 뒤 R 입력을 기다린다.
+    /// 사망하면 화면을 어둡게 덮고 SIGNAL LOST / REWIND? 를 띄운 뒤 R 입력을 기다린다.
     /// 페이드는 unscaled 시간을 쓴다 — 나중에 사망 연출로 시간을 늦추더라도 UI는 제 속도로 뜬다.
     /// </summary>
     private void UpdateGameOver()
@@ -588,7 +588,7 @@ public class HudUI : MonoBehaviour
     /// (이 패턴은 일반 사격으로는 파훼되지 않으므로, 안내가 없으면 사실상 즉사 패턴이 된다)
     /// </summary>
     /// <summary>
-    /// 사망 화면. 전체를 어둡게 덮고 GAME OVER / RESTART? / R 안내를 세로로 세운다.
+    /// 사망 화면. 전체를 어둡게 덮고 SIGNAL LOST / 아르카나 신호 소실 / REWIND? / R 안내를 세로로 세운다.
     /// 다른 HUD보다 뒤늦게(맨 마지막에) 만들어야 캔버스 위에 얹혀 전부 가린다.
     /// </summary>
     private void BuildGameOver(Transform parent)
@@ -604,27 +604,33 @@ public class HudUI : MonoBehaviour
 
         // 문구를 담는 판. 어둡게 덮기만 하면 글자가 허공에 떠 있어 화면이 비어 보인다.
         var plate = MakeAngled(dim.transform, "Plate", new Color(0.06f, 0.02f, 0.04f, 0.6f));
-        PlaceCentered(plate.rectTransform, 10f, new Vector2(880f, 340f));
+        PlaceCentered(plate.rectTransform, 10f, new Vector2(960f, 360f));
         var plateEdge = MakeAngled(plate.transform, "Edge", new Color(0.9f, 0.25f, 0.3f, 0.5f), outline: true);
         StretchFull(plateEdge.rectTransform, 0f);
         AddCornerBrackets(plate.transform, new Color(1f, 0.35f, 0.4f, 0.9f), 34f, 4f);
 
-        var title = MakeText(dim.transform, "Title", 90, FontStyle.Bold, TextAnchor.MiddleCenter);
-        title.text = Spaced("GAME OVER");
+        // 이야기상 죽음 = 아르카나가 관리자의 에테르 신호를 놓친 것. 재시작은 '시간을 되돌리는' 것으로 부른다.
+        var title = MakeText(dim.transform, "Title", 86, FontStyle.Bold, TextAnchor.MiddleCenter);
+        title.text = Spaced("SIGNAL LOST");
         title.color = new Color(0.9f, 0.2f, 0.25f);
-        PlaceCentered(title.rectTransform, 90f, new Vector2(1200f, 120f));
+        PlaceCentered(title.rectTransform, 105f, new Vector2(1200f, 120f));
+
+        var cause = MakeText(dim.transform, "Cause", 22, FontStyle.Bold, TextAnchor.MiddleCenter);
+        cause.text = _korean ? "아르카나 — 관리자 에테르 신호 소실" : "ARCANA — MANAGER ETHER SIGNAL LOST";
+        cause.color = new Color(1f, 0.55f, 0.58f, 0.85f);
+        PlaceCentered(cause.rectTransform, 46f, new Vector2(900f, 34f));
 
         // 제목 아래 가로줄
         var rule = MakeImage(dim.transform, "Rule", new Color(0.9f, 0.25f, 0.3f, 0.6f));
-        PlaceCentered(rule.rectTransform, 34f, new Vector2(560f, 1f));
+        PlaceCentered(rule.rectTransform, 22f, new Vector2(560f, 1f));
 
         var restart = MakeText(dim.transform, "Restart", 46, FontStyle.Bold, TextAnchor.MiddleCenter);
-        restart.text = Spaced("RESTART?");
+        restart.text = Spaced("REWIND?");
         restart.color = new Color(1f, 1f, 1f, 0.9f);
-        PlaceCentered(restart.rectTransform, -20f, new Vector2(800f, 60f));
+        PlaceCentered(restart.rectTransform, -28f, new Vector2(800f, 60f));
 
         var hint = MakeText(dim.transform, "Hint", 30, FontStyle.Normal, TextAnchor.MiddleCenter);
-        hint.text = _korean ? "R  키를 눌러 다시 시작" : "PRESS  R  TO RESTART";
+        hint.text = _korean ? "R  키를 눌러 시간을 되돌리기" : "PRESS  R  TO REWIND";
         hint.color = new Color(0.75f, 0.9f, 1f, 0.85f);
         PlaceCentered(hint.rectTransform, -90f, new Vector2(800f, 50f));
 

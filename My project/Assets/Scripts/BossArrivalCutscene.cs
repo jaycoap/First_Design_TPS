@@ -55,16 +55,33 @@ public class BossArrivalCutscene : MonoBehaviour
         float h = cc != null ? cc.height * Mathf.Abs(pt.lossyScale.y) : 1.8f;
         Vector3 warp = boss.position;   // 워프 장치 = 보스가 나타날 자리(맵 가운데)
 
-        // --- 1) 창가로 ---
-        Vector3 window = FindWindowSpot(pt, h, boss, warp, out Vector3 outDir);
+        // --- 1) 망가진 행성 쪽 창가로 ---
+        // 배경의 망가진 행성(이름에 planet이 들어간 가장 큰 메시)을 찾아 그쪽으로 걷고, 카메라도 그 행성을 향한다.
+        // 못 찾으면 가운데 워프 장치를 등지는 바깥쪽으로 간다.
+        bool hasPlanet = FindPlanet(out Vector3 planet);
+        Vector3 window = FindWindowSpot(pt, h, boss, warp, hasPlanet ? planet - pt.position : (Vector3?)null,
+                                        out Vector3 outDir);
         float outYaw = YawOf(outDir);
         yield return WalkTo(window, h, outYaw, 6f);
 
+        // 도착하면 행성을 올려다본다 — 몸도 그쪽으로
+        float outPitch = 6f;
+        if (hasPlanet)
+        {
+            Vector3 head = pt.position + Vector3.up * h * 0.9f;
+            Vector3 to = planet - head;
+            Vector3 flat = new Vector3(to.x, 0f, to.z);
+            outYaw = YawOf(Flat(flat, outDir));
+            // 이 카메라는 pitch가 양수면 내려다본다 → 위에 있는 행성을 보려면 음수. 캐릭터가 화면에 남도록 조금 덜 든다.
+            outPitch = Mathf.Clamp(-Mathf.Atan2(to.y, Mathf.Max(1e-4f, flat.magnitude)) * Mathf.Rad2Deg + 4f, -30f, 10f);
+            _player.ScriptedFace(planet);
+        }
+
         // 창밖을 잠시 바라본다
-        yield return Linger(0.8f, outYaw, 6f);
+        yield return Linger(1.2f, outYaw, outPitch);
 
         // --- 2) 독백 ---
-        System.Action lookOut = () => _cam?.GuideView(outYaw, 6f, 2.5f);
+        System.Action lookOut = () => _cam?.GuideView(outYaw, outPitch, 2.5f);
         yield return CutsceneDialogue.Say("나", "ME",
             "아니 이게 도대체 무슨일이지...",
             "What on earth is going on here...", lineAutoAdvance, lookOut);
@@ -113,7 +130,7 @@ public class BossArrivalCutscene : MonoBehaviour
     /// 창가 지점과 창 쪽 방향. 지정된 지점이 있으면 그리로, 없으면 워프 장치 반대쪽(가운데 → 플레이어
     /// 방향으로 이어지는 쪽) 벽 앞까지.
     /// </summary>
-    private Vector3 FindWindowSpot(Transform pt, float h, Transform boss, Vector3 warp, out Vector3 dir)
+    private Vector3 FindWindowSpot(Transform pt, float h, Transform boss, Vector3 warp, Vector3? prefer, out Vector3 dir)
     {
         if (windowPoint == null)
         {
@@ -132,7 +149,8 @@ public class BossArrivalCutscene : MonoBehaviour
         // 가운데 쪽을 보고 서 있으면 장치를 등지는 바깥쪽으로 돌아서 간다.
         Vector3 away = Flat(origin - warp, -pt.forward);
         Vector3 fwd = Flat(pt.forward, away);
-        dir = Vector3.Dot(fwd, away) > 0.2f ? fwd : away;
+        dir = prefer.HasValue ? Flat(prefer.Value, away)                  // 망가진 행성이 보이는 쪽
+            : Vector3.Dot(fwd, away) > 0.2f ? fwd : away;
         float reach = maxWalkDistance * h;
         float wall = WallDistance(origin + Vector3.up * h * 0.6f, dir, reach + wallMargin * h, h, pt, boss);
         float walk = Mathf.Clamp(wall - wallMargin * h, 0f, reach);
@@ -143,6 +161,28 @@ public class BossArrivalCutscene : MonoBehaviour
             while (walk > 0f && !arena.Contains(origin + dir * (walk + wallMargin * h * 0.5f))) walk -= h * 0.5f;
 
         return origin + dir * Mathf.Max(0f, walk);
+    }
+
+    /// <summary>
+    /// 배경의 망가진 행성 — 이름에 "planet"이 들어간 렌더러 중 가장 큰 것(Space Look 도구가 자전시키는 그 행성).
+    /// 씬에 따로 지정하고 싶으면 'IntroPlanet' 이름의 오브젝트를 두면 그걸 쓴다.
+    /// </summary>
+    private static bool FindPlanet(out Vector3 center)
+    {
+        center = default;
+        var marker = GameObject.Find("IntroPlanet");
+        if (marker != null) { center = marker.transform.position; return true; }
+
+        float best = 0f;
+        foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+        {
+            if (!r.enabled || r.name.IndexOf("planet", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
+            float size = r.bounds.extents.sqrMagnitude;
+            if (size <= best) continue;
+            best = size;
+            center = r.bounds.center;
+        }
+        return best > 0f;
     }
 
     /// <summary>앞쪽 벽까지의 거리(플레이어·보스 자신과 트리거는 무시).</summary>
