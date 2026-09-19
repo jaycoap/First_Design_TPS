@@ -913,6 +913,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 2103
   collisionRadius: 0.022114461
+  armRecoverSpeed: 5
   rewindFovBoost: 20
   rewindDistanceMul: 1.6
   rewindRoll: 7
@@ -942,6 +943,7 @@ MonoBehaviour:
   tpsCamera: {fileID: 330585548}
   shooter: {fileID: 0}
   showOnlyWhenAiming: 1
+  sizeScale: 1.6
   lineLength: 10
   gap: 6
   thickness: 2
@@ -7202,6 +7204,10 @@ PrefabInstance:
       propertyPath: tpsCamera
       value: 
       objectReference: {fileID: 330585548}
+    - target: {fileID: 1247531648929672563, guid: eae6d6a838f5a304cb5f3e30755b5568, type: 3}
+      propertyPath: rollInvulnerableWindow.y
+      value: 0.42
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

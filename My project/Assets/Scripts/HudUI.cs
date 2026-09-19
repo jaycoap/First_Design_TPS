@@ -303,6 +303,9 @@ public class HudUI : MonoBehaviour
         // 이걸 빼먹으면 (예: 시간역행 도중에 죽으면) 재시작한 씬에서 조작이 잠긴 채로 시작한다.
         TimeShiftController.ResetGlobalState();
 
+        // 보스전에서 죽어 다시 하는 거라면 도착 연출(이야기)은 건너뛰고 보스 출현부터
+        if (BossController.Active != null) BossArrivalCutscene.SkipOnRestart = true;
+
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }

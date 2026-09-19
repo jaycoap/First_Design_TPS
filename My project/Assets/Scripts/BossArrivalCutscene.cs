@@ -40,6 +40,24 @@ public class BossArrivalCutscene : MonoBehaviour
 
     public bool Enabled => play;
 
+    /// <summary>
+    /// 사망 후 재시작(R)으로 보스 씬을 다시 불렀을 때는 도착 연출(창가·독백·외계어)을 건너뛰고
+    /// 곧바로 보스 출현부터 보여 준다 — 같은 이야기를 매번 다시 보게 하지 않는다.
+    /// 재시작 직전에 켜고, 다음 보스 등장에서 한 번 쓰고 꺼진다(타이틀에서 새로 시작하면 다시 나온다).
+    /// </summary>
+    public static bool SkipOnRestart;
+
+    /// <summary>건너뛸 차례인지 확인하고 표시를 지운다.</summary>
+    public static bool ConsumeSkip()
+    {
+        bool skip = SkipOnRestart;
+        SkipOnRestart = false;
+        return skip;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics() => SkipOnRestart = false;
+
     private PlayerController _player;
     private ThirdPersonCamera _cam;
 

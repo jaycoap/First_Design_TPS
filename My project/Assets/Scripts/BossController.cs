@@ -1171,8 +1171,10 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
 
         // --- 0) 도착 연출: 창가에서 망가진 행성들 → 워프 장치로 → 외계어.
         //        보스는 옮기지 않는다 — 원래 자리(맵 가운데 워프 장치)에서 나타난다.
+        //        사망 후 재시작이면 건너뛰고 바로 출현부터(BossArrivalCutscene.SkipOnRestart).
         var arrival = GetComponent<BossArrivalCutscene>();
-        if (arrival != null && arrival.Enabled)
+        bool retry = BossArrivalCutscene.ConsumeSkip();
+        if (arrival != null && arrival.Enabled && !retry)
             yield return arrival.Run(transform);
 
         // 보스는 플레이어를 바라본 채 나타나고, 플레이어는 돌아서서 보스를 바라본다
