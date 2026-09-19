@@ -32,6 +32,10 @@ public class PlayerController : MonoBehaviour
              "일어서는 뒷부분은 애니메이션만 마저 블렌드되고 이동/회전/조준은 즉시 반응하므로,\n" +
              "'구르고 원래 자세로 돌아오는' 답답함이 사라진다. 1이면 예전처럼 끝까지 잠근다.")]
     [SerializeField, Range(0.4f, 1f)] private float rollControlReturn = 0.7f;
+    [Tooltip("구르기 무적 구간(구르기 클립의 0~1 지점). 이 구간에 맞은 공격만 회피로 처리된다.\n" +
+             "예전엔 구르는 내내(일어서는 뒷부분·블렌드까지) 무적이라, 아무 때나 굴러도 다 피해졌다.\n" +
+             "시작 직후(몸을 던지는 순간)와 일어서는 뒷부분은 맞는다 — 타이밍을 맞춰야 피한다.")]
+    [SerializeField] private Vector2 rollInvulnerableWindow = new Vector2(0.08f, 0.38f);
 
     [Tooltip("이 시간(초) 동안 움직이려는데 못 움직이면 맵에 낀 것인지 확인한다.\n" +
              "확인을 통과해야 실제로 빼내므로(파묻힘 또는 사방 막힘), 벽을 향해 걷는 중에는 발동하지 않는다.\n" +
@@ -123,8 +127,15 @@ public class PlayerController : MonoBehaviour
         _stuckLastPos = transform.position;
     }
 
-    /// <summary>다이브 롤 재생 중 여부(회피 판정용 — 롤 중 피격은 회피로 처리).</summary>
+    /// <summary>다이브 롤 재생 중 여부(구르기 동작 전체 — 사격·재장전 금지 등에 쓴다).</summary>
     public bool IsRolling => _rolling;
+
+    /// <summary>
+    /// 구르기 무적 구간인가(회피 판정용 — 이때 맞은 공격만 무효). 구르기 전체가 아니라
+    /// <see cref="rollInvulnerableWindow"/> 구간뿐이다.
+    /// </summary>
+    public bool IsInvulnerable => _rollInvulnerable;
+    private bool _rollInvulnerable;
 
     /// <summary>질주 중 여부(카메라 속도감 연출에 사용).</summary>
     public bool IsRunning => _isRunning;
@@ -150,23 +161,83 @@ public class PlayerController : MonoBehaviour
     /// <summary>현재 이동 속도 배율(둔화가 없으면 1).</summary>
     private float MoveSlowFactor => Time.time < _slowUntil ? _slowFactor : 1f;
 
+    // ---------- 컷신 걷기 ----------
+
+    private Vector3? _scriptedTarget;
+    private float _scriptedStop;
+
+    /// <summary>
+    /// 컷신 동안 조작 없이 target까지 걸어가게 한다(도착하면 스스로 멈춘다).
+    /// 조작 잠금(CutsceneActive) 중에만 동작한다 — 잠금이 풀리면 평소처럼 입력을 따른다.
+    /// </summary>
+    public void ScriptedWalkTo(Vector3 target, float stopDistance)
+    {
+        _scriptedTarget = target;
+        _scriptedStop = Mathf.Max(0.001f, stopDistance);
+    }
+
+    public void StopScriptedWalk() => _scriptedTarget = null;
+
+    private Vector3? _scriptedFace;
+
+    /// <summary>
+    /// 컷신 동안 서 있는 채로 point 쪽으로 몸을 돌린다(보스 등장을 바라보게 할 때).
+    /// 조작 잠금이 풀리면 저절로 해제된다.
+    /// </summary>
+    public void ScriptedFace(Vector3 point) => _scriptedFace = point;
+
+    private void ScriptedFaceStep()
+    {
+        if (!_scriptedFace.HasValue) return;
+        Vector3 to = _scriptedFace.Value - transform.position;
+        to.y = 0f;
+        if (to.sqrMagnitude < 1e-8f) return;
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to.normalized),
+                                              rotationSpeed * 0.4f * Time.deltaTime);
+    }
+
+    /// <summary>컷신 걷기 중인가(도착했거나 멈추면 false).</summary>
+    public bool ScriptedWalking => _scriptedTarget.HasValue;
+
+    /// <summary>컷신 걷기 한 프레임. 수평 속도를 돌려준다(도착했으면 0).</summary>
+    private Vector3 ScriptedWalkStep()
+    {
+        if (!_scriptedTarget.HasValue) return Vector3.zero;
+        Vector3 to = _scriptedTarget.Value - transform.position;
+        to.y = 0f;
+        if (to.magnitude <= _scriptedStop) { _scriptedTarget = null; return Vector3.zero; }
+
+        Vector3 dir = to.normalized;
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir),
+                                              rotationSpeed * 0.5f * Time.deltaTime);
+        return dir * walkSpeed;
+    }
+
     private void Update()
     {
         if (Keyboard.current == null) return;
 
-        // 컷신 중(카메라가 보스를 비추는 동안)과 사망 후에는 조작을 잠근다.
+        // 컷신 중(카메라가 보스를 비추는 동안), 스토리 대사 중, 사망 후에는 조작을 잠근다.
         // 중력은 계속 적용해 공중에 뜬 채로 멈추지 않게 한다.
-        if (BossController.CutsceneActive || (_stats != null && _stats.IsDead))
+        if (BossController.CutsceneActive || StoryController.StoryActive || (_stats != null && _stats.IsDead))
         {
-            _moving = false;
+            // 컷신이 시킨 걷기(도착 연출 등) — 사망 중엔 하지 않는다
+            Vector3 walk = (_stats != null && _stats.IsDead) ? Vector3.zero : ScriptedWalkStep();
+            bool walking = walk.sqrMagnitude > 0f;
+            if (!walking && (_stats == null || !_stats.IsDead)) ScriptedFaceStep();
+
+            _moving = walking;
             _isRunning = false;
             if (_cc.isGrounded && _verticalVelocity < 0f) _verticalVelocity = -2f;
             _verticalVelocity += gravity * Time.deltaTime;
-            _cc.Move(Vector3.up * _verticalVelocity * Time.deltaTime);
+            _cc.Move((walk + Vector3.up * _verticalVelocity) * Time.deltaTime);
 
             if (animator != null && animator.runtimeAnimatorController != null)
             {
-                animator.SetFloat(SpeedHash, 0f, 0.1f, Time.deltaTime);
+                animator.SetFloat(SpeedHash, walking ? walkSpeed : 0f, 0.1f, Time.deltaTime);
+                animator.SetBool(IsRunningHash, false);
+                animator.SetBool(IsAimingHash, false);
+                if (walking) return;   // 걷는 동안은 총을 든 상체 자세를 그대로 둔다
 
                 // 사망 중엔 상체 레이어(소총 파지)를 내려야 쓰러지는 모션이 상체까지 보인다 —
                 // 남겨두면 몸은 넘어가는데 상체만 총을 든 채 서 있는 자세가 된다.
@@ -179,6 +250,10 @@ public class PlayerController : MonoBehaviour
             }
             return;
         }
+
+        // 잠금이 풀렸으면 컷신 지시는 모두 끝난 것
+        _scriptedTarget = null;
+        _scriptedFace = null;
 
         bool isAiming = tpsCamera != null && tpsCamera.IsAiming;
 
@@ -204,6 +279,7 @@ public class PlayerController : MonoBehaviour
         // 조작은 바로 돌아온다 → 구르고 나서 굳어 있는 답답함이 사라진다.
         _rolling = false;
         _rollLocked = false;
+        _rollInvulnerable = false;
         if (animator != null && animator.runtimeAnimatorController != null)
         {
             var cur = animator.GetCurrentAnimatorStateInfo(0);
@@ -213,6 +289,11 @@ public class PlayerController : MonoBehaviour
             _rolling = curRoll || nextRoll;
             bool recovering = curRoll && !nextRoll && cur.normalizedTime >= rollControlReturn;
             _rollLocked = _rolling && !recovering;
+
+            // 무적은 롤 상태에 완전히 들어간 뒤, 정해진 구간에서만
+            float rt = cur.normalizedTime;
+            _rollInvulnerable = curRoll && !nextRoll
+                                && rt >= rollInvulnerableWindow.x && rt <= rollInvulnerableWindow.y;
         }
 
         // 기력은 '구르기가 실제로 시작된 순간'에만 뺀다.
@@ -469,8 +550,7 @@ public class PlayerController : MonoBehaviour
     /// - 애니메이션은 진단상 접지가 정상이므로, 남는 갭의 원인은 CharacterController가
     ///   물리 여유(skinWidth/접촉 오프셋)만큼 지면 위에 떠서 정지하는 것 →
     ///   루트가 아니라 실제 지면을 기준으로 삼아야 완전히 사라진다.
-    /// - 갭을 천천히 추적(스무딩)하므로 달리기 도약 같은 순간적인 발 들림은 남는다.
-    /// - 구르기 중(몸이 수평)과 공중(점프)에서는 추적을 멈추고 마지막 보정량만 유지.
+    /// - 멈춰 서 있을 때만 잰다. 이동·구르기·공중에서는 마지막 보정량만 유지한다.
     /// </summary>
     private void ApplyFootGrounding()
     {
@@ -487,7 +567,11 @@ public class PlayerController : MonoBehaviour
         // 구르기 중엔 복귀 스냅을 예약(실제 측정이 이뤄질 때까지 유지)
         if (_rolling) _wasRolling = true;
 
-        if (!_rolling && hasGround)
+        // 움직이는 동안에는 재지 않고 마지막 값을 유지한다.
+        // 메우려는 틈은 CharacterController가 지면 위에 떠서 서는 '일정한' 여유라 서 있을 때 한 번
+        // 재면 충분하다. 달리면서 재면 두 발이 다 뜨는 순간을 "몸이 떴다"로 읽어 골반을 끌어내리고,
+        // 스무딩 때문에 한 박자 늦게 따라가 착지한 발까지 바닥에 파묻힌다(무릎이 과하게 굽어 보인다).
+        if (!_rolling && hasGround && !_moving)
         {
             // 발바닥 추정: 발 본에서 발바닥까지의 오프셋 + 발끝 본 중 최저값
             float sole = Mathf.Min(

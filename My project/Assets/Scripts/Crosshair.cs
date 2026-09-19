@@ -20,7 +20,11 @@ public class Crosshair : MonoBehaviour
     [Tooltip("조준(우클릭) 중에만 크로스헤어 표시. 발사도 조준 중에만 가능하므로 상태가 명확해진다.")]
     [SerializeField] private bool showOnlyWhenAiming = true;
 
-    [Header("모양(px)")]
+    [Header("크기")]
+    [Tooltip("아래 모양 값 전체에 곱하는 배율. 1080p 화면 기준이고, 해상도가 높으면 그만큼 자동으로 커진다.")]
+    [SerializeField] private float sizeScale = 1.6f;
+
+    [Header("모양(px, 1080p · 배율 1 기준)")]
     [SerializeField] private float lineLength = 14f;  // 각 선 길이
     [SerializeField] private float gap = 7f;          // 중앙 간격
     [SerializeField] private float thickness = 3f;    // 선 두께
@@ -48,6 +52,7 @@ public class Crosshair : MonoBehaviour
     private Texture2D _tex;
     private bool _onTarget;
     private float _spreadPixels; // 퍼짐을 환산한 화면 반경(px), 부드럽게 추적
+    private float _len;          // 이번 프레임 선 길이(px, 배율 적용)
 
     private void Awake()
     {
@@ -102,9 +107,14 @@ public class Crosshair : MonoBehaviour
         float cx = Screen.width * 0.5f;
         float cy = Screen.height * 0.5f;
         bool aiming = tpsCamera != null && tpsCamera.IsAiming;
-        // 기본 간격 + 탄 퍼짐 반경 → 크로스헤어가 벌어진 만큼이 실제 탄착 범위
-        float g = (aiming ? gap * aimGapMultiplier : gap) + _spreadPixels;
-        float t = thickness;
+
+        // 픽셀 고정이면 1440p·4K 화면에서 점처럼 작아진다 → 1080p 기준으로 해상도에 비례시킨다
+        float s = Mathf.Max(0.1f, sizeScale) * Screen.height / 1080f;
+        _len = lineLength * s;
+
+        // 기본 간격 + 탄 퍼짐 반경 → 크로스헤어가 벌어진 만큼이 실제 탄착 범위(퍼짐은 이미 화면 px)
+        float g = (aiming ? gap * aimGapMultiplier : gap) * s + _spreadPixels;
+        float t = Mathf.Max(1f, Mathf.Round(thickness * s));   // 두께는 정수 px로 — 흐릿하게 번지지 않게
         float half = t * 0.5f;
 
         Color prev = GUI.color;
@@ -113,7 +123,7 @@ public class Crosshair : MonoBehaviour
         if (outline)
         {
             GUI.color = outlineColor;
-            DrawCross(cx, cy, g, t, half, outlineWidth);
+            DrawCross(cx, cy, g, t, half, Mathf.Max(1f, outlineWidth * s));
         }
 
         GUI.color = _onTarget ? targetColor : normalColor;
@@ -125,10 +135,10 @@ public class Crosshair : MonoBehaviour
     /// <summary>십자선 4개(+중앙 점)를 그린다. pad>0이면 각 변을 pad만큼 부풀려 테두리로 쓴다.</summary>
     private void DrawCross(float cx, float cy, float g, float t, float half, float pad)
     {
-        DrawRect(cx - half - pad, cy - g - lineLength - pad, t + pad * 2f, lineLength + pad * 2f); // 위
-        DrawRect(cx - half - pad, cy + g - pad, t + pad * 2f, lineLength + pad * 2f);             // 아래
-        DrawRect(cx - g - lineLength - pad, cy - half - pad, lineLength + pad * 2f, t + pad * 2f); // 왼쪽
-        DrawRect(cx + g - pad, cy - half - pad, lineLength + pad * 2f, t + pad * 2f);             // 오른쪽
+        DrawRect(cx - half - pad, cy - g - _len - pad, t + pad * 2f, _len + pad * 2f); // 위
+        DrawRect(cx - half - pad, cy + g - pad, t + pad * 2f, _len + pad * 2f);             // 아래
+        DrawRect(cx - g - _len - pad, cy - half - pad, _len + pad * 2f, t + pad * 2f); // 왼쪽
+        DrawRect(cx + g - pad, cy - half - pad, _len + pad * 2f, t + pad * 2f);             // 오른쪽
         if (showCenterDot)
             DrawRect(cx - half - pad, cy - half - pad, t + pad * 2f, t + pad * 2f);               // 중앙 점
     }

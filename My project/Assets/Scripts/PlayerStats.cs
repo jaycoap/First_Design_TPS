@@ -125,8 +125,8 @@ public class PlayerStats : MonoBehaviour, IDamageable
     {
         if (IsDead) return;
 
-        // 구르기 중 피격 = 회피 성공: 데미지 무효(무적 프레임) + 타임포스 획득
-        if (_controller != null && _controller.IsRolling)
+        // 구르기 무적 구간에 피격 = 회피 성공: 데미지 무효 + 타임포스 획득(구르기 전체가 아니라 무적 구간만)
+        if (_controller != null && _controller.IsInvulnerable)
         {
             AddTimeForce(timeForceOnDodge);
             return;

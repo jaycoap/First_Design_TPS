@@ -149,7 +149,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     [Tooltip("맵 오브젝트에 막혀 이 시간 이상 제자리걸음하면 스스로 텔레포트로 빠져나온다(초). 0이면 끈다." + NewLine +
              "텔레포트 사거리 안이라 '멀어서 쓰는 텔레포트'가 안 걸리는 거리대에서, " +
              "다가오지 못하는 보스를 일방적으로 두들기는 상황을 막는다.")]
-    [SerializeField] private float stuckTeleportTime = 2f;
+    [SerializeField] private float stuckTeleportTime = 1f;
     [Tooltip("플레이어로부터 이만큼 떨어진 곳에 나타난다.")]
     [SerializeField] private float teleportAppearDistance = 2.8f;
     [Range(0f, 1f)]
@@ -294,6 +294,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     private float _nextAerial = float.MaxValue; // 분신 처형이 끝나야 열린다
     private float _teleportRetryTime;   // 설 자리를 못 찾았을 때의 재시도 대기
     private float _stuckTimer;          // 걷는데 나아가지 못한 누적 시간(끼임 감지)
+    private Vector3 _stuckAnchor;       // 끼임 감지 기준점 — 여기서 충분히 벗어나야 '움직였다'
     private float _nextMeteorTime;      // 운석 폭풍 재사용 시각
     private float _teleportDist;        // 실제 발동 거리(월드 m) — 아레나 크기까지 반영한 값
     private float _animSpeed;           // 애니메이터 Speed(0=대기, 0.5=걷기)
@@ -331,6 +332,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     private GunFx.ImpactFx _impact;
     private ArenaWall _arena;            // 아레나(낙하 방지 벽) — 텔레포트 자리 제한에 쓴다
     private TimeRewindable _rewind;      // 되감기 재생 중인지 확인용(그 동안은 피해도 패턴도 받지 않는다)
+    private bool _escaped;               // 체력 0 → 텔레포트로 달아났다(되감기로 되살아나지 않는다)
     private uint _rngState = 0x9E3779B9u; // 패턴 전용 난수 상태(스냅샷에 함께 실려 되감기로 되돌아간다)
     private float _patternHoldUntil;     // 되감기 직후 숨 고르는 구간(이 시각까지 패턴을 시작하지 않는다)
     private GunFx.ImpactFx _beamImpact;  // 레이저 착탄 전용(굵은 광선에 맞춘 큰 폭발)
@@ -376,6 +378,9 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
 
     public float Health => _health;
     public float MaxHealth => maxHealth;
+
+    /// <summary>체력이 처형·공중 패턴 구간(기본 30%) 이하인가 — 2페이즈 음악 전환에 쓴다.</summary>
+    public bool FinalPhase => _health <= maxHealth * judgmentHealthRatio;
     public bool IsDead => _phase == Phase.Dead;
     public Phase CurrentPhase => _phase;
 
@@ -442,7 +447,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         _hitboxes = GetComponentsInChildren<BossHitbox>(true);
         IgnoreHitboxCollisions();
 
-        BattleMusic.Ensure(); // 보스가 있는 씬 = 전투 — 배경음악 재생기를 보장한다
+        GameMusic.Ensure(); // 배경음악 재생기 보장(보통은 게임 시작 때 이미 만들어져 있다)
         BuildFx();
 
         // 컷신을 쓸 거라면 이 시점부터 숨어 있어야 한다 — 한 프레임이라도 보이면
@@ -451,6 +456,8 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         {
             _phase = Phase.Intro;
             SetHidden(true);
+            // 도착 연출(창가로 걸어가 독백 → 외계어)을 등장 컷신 앞에 붙인다. 끄려면 컴포넌트의 play를 끈다.
+            if (GetComponent<BossArrivalCutscene>() == null) gameObject.AddComponent<BossArrivalCutscene>();
         }
     }
 
@@ -716,27 +723,32 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     }
 
     /// <summary>
-    /// 걷고 있는데 실제로 나아가지 못하면(맵 오브젝트·기둥·턱에 끼면) 스스로 텔레포트해 빠져나온다.
+    /// 걷고 있는데 실제로 나아가지 못하면(맵 오브젝트·기둥·턱에 끼면) 곧바로 플레이어 근처로 텔레포트한다.
     ///
     /// 텔레포트는 원래 '너무 멀어졌을 때'만 걸리므로, 그 사거리 안쪽에서 끼면 보스는
     /// 영영 벽을 밀며 제자리걸음만 하고 플레이어는 그것을 일방적으로 두들길 수 있다.
-    /// CharacterController.velocity 는 Move 가 실제로 밀어낸 결과라, 벽에 막히면 0에 가까워진다.
+    ///
+    /// 속도가 아니라 <b>실제 위치</b>로 판단한다 — 벽을 따라 조금씩 미끄러지거나 턱에 걸려 떨면
+    /// 속도는 0이 아니지만 제자리다. 기준점에서 보스 키의 일정 비율 이상 벗어나야 '움직였다'로 본다.
     /// </summary>
     private void WatchStuck()
     {
         if (stuckTeleportTime <= 0f) { _stuckTimer = 0f; return; }
 
-        Vector3 v = _cc.velocity;
-        v.y = 0f;   // 낙하 속도는 '나아간 것'이 아니다
+        Vector3 moved = transform.position - _stuckAnchor;
+        moved.y = 0f;   // 낙하·들썩임은 '나아간 것'이 아니다
+        if (_stuckTimer <= 0f || moved.magnitude > BossWorldHeight * 0.3f)
+        {
+            _stuckAnchor = transform.position;   // 제대로 움직이는 중 — 기준점을 옮기고 다시 잰다
+            _stuckTimer = Time.deltaTime;
+            return;
+        }
 
-        // 걸으려던 속도의 이 비율도 못 내면 막힌 것으로 본다(비탈·미끄러짐엔 여유를 준다)
-        bool crawling = v.magnitude < walkSpeed * _k * 0.25f;
-        _stuckTimer = crawling ? _stuckTimer + Time.deltaTime : 0f;
-
+        _stuckTimer += Time.deltaTime;
         if (_stuckTimer < stuckTeleportTime || Time.time < _teleportRetryTime) return;
 
         _stuckTimer = 0f;
-        Debug.Log("[Boss] 맵에 막혀 제자리걸음 — 텔레포트로 빠져나옵니다.");
+        Debug.Log("[Boss] 한 자리에서 멈춰 있음 — 플레이어 근처로 텔레포트합니다.");
         StartPattern(PatternKind.Teleport);
     }
 
@@ -1157,6 +1169,21 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         AcquireTarget();
         if (_cam == null) _cam = Camera.main != null ? Camera.main.GetComponent<ThirdPersonCamera>() : null;
 
+        // --- 0) 도착 연출: 창가에서 망가진 행성들 → 워프 장치로 → 외계어.
+        //        보스는 옮기지 않는다 — 원래 자리(맵 가운데 워프 장치)에서 나타난다.
+        var arrival = GetComponent<BossArrivalCutscene>();
+        if (arrival != null && arrival.Enabled)
+            yield return arrival.Run(transform);
+
+        // 보스는 플레이어를 바라본 채 나타나고, 플레이어는 돌아서서 보스를 바라본다
+        if (_targetT != null)
+        {
+            Vector3 toPlayer = _targetT.position - transform.position;
+            toPlayer.y = 0f;
+            if (toPlayer.sqrMagnitude > 1e-8f) transform.rotation = Quaternion.LookRotation(toPlayer);
+        }
+        if (_targetController != null) _targetController.ScriptedFace(transform.position);
+
         yield return new WaitForSeconds(introDelay);
 
         // --- 1) 빈 자리를 비춘다 ---
@@ -1231,6 +1258,14 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         _roarAura?.SetPower(0f);
 
         // --- 5) 카메라를 플레이어에게 돌려주고 전투 시작 ---
+        // 돌아오는 시점은 보스를 정면으로 — 조작이 풀리면 몸도 카메라 방향을 따라가므로 둘 다 보스를 본다
+        if (_cam != null && _targetT != null)
+        {
+            Vector3 toBoss = transform.position - _targetT.position;
+            toBoss.y = 0f;
+            if (toBoss.sqrMagnitude > 1e-8f)
+                _cam.SetView(Quaternion.LookRotation(toBoss).eulerAngles.y, _cam.Pitch);
+        }
         _cam?.SetCinematicFocus(null);
         yield return new WaitForSeconds(0.5f); // 카메라가 돌아오는 동안은 아직 잠금
 
@@ -1913,6 +1948,15 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
 
         foreach (var c in candidates)
             if (ValidateSpot(c, out spot)) return true;
+
+        // 네 방향이 다 막혔으면(플레이어가 구석·기둥 사이에 있을 때) 둘레를 더 촘촘히, 거리를 바꿔 가며 찾는다.
+        // 여기서도 못 찾으면 0.5초 뒤 다시 시도하는데, 그 사이 끼인 보스는 계속 멈춰 있게 된다.
+        foreach (float scale in new[] { 1f, 1.5f, 0.7f, 2.2f })
+            for (int i = 0; i < 12; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, i * 30f + 15f, 0f) * fwd;
+                if (ValidateSpot(p + dir * (d * scale), out spot)) return true;
+            }
         return false;
     }
 
@@ -2302,18 +2346,90 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         return true;
     }
 
+    /// <summary>
+    /// 체력 0 — 쓰러지지 않고 <b>텔레포트로 달아난다</b>(이야기상 디스트로이어는 이후에 다시 쫓아가야 한다).
+    /// 전투는 여기서 끝이므로 IsDead(=격퇴)는 그대로 true가 되어 체력 바·전투 음악이 정리된다.
+    /// 되감기로 되살아나지 않게 막는다 — 이미 달아난 뒤다.
+    /// </summary>
     private void Die()
     {
-        AbortCutscene(); // 컷신 도중 죽는 구성이라도 잠금은 풀린다
+        AbortCutscene(); // 컷신 도중 격퇴되는 구성이라도 잠금 상태를 먼저 정리한다
         StopAllCoroutines();
         ResetAttackState();
         CancelReplay();
         _phase = Phase.Dead;
-        SetAnimSpeed(0f);
-        GameSfx.PlayAt(Sfx.BossDeath, BodyCenter());
-        if (animator != null && animator.runtimeAnimatorController != null)
-            animator.SetTrigger(DieHash);
-        Debug.Log("[Boss] AlienMonster 처치.");
+        _escaped = true;
+        if (_rewind != null) _rewind.enabled = false;
+        Debug.Log("[Boss] 디스트로이어 격퇴 — 텔레포트로 도주.");
+        StartCoroutine(EscapeRoutine());
+    }
+
+    /// <summary>
+    /// 도주 연출: 카메라가 보스를 비추는 가운데 비틀거리다 → 기를 끌어모아 → 섬광과 함께 사라진다.
+    /// 그 뒤 카메라를 플레이어에게 돌려주고 엔딩 대화(<see cref="BossEndingCutscene"/>)로 넘어간다.
+    /// </summary>
+    private IEnumerator EscapeRoutine()
+    {
+        _busy = true;
+        CutsceneActive = true;   // 엔딩이 끝나 씬이 바뀔 때까지 조작을 잠근다
+        if (_cam == null) _cam = Camera.main != null ? Camera.main.GetComponent<ThirdPersonCamera>() : null;
+        if (_targetController != null) _targetController.ScriptedFace(transform.position);
+
+        if (animator != null && animator.runtimeAnimatorController != null) animator.Play("Idle", 0, 0f);
+        SetAnimSpeed(1f);
+        GameSfx.PlayAt(Sfx.BossDeath, BodyCenter(), volume: 0.8f, pitch: 1.1f);   // 고통스러운 울음
+        _cam?.SetCinematicFocus(transform, BossWorldHeight);
+        if (_cam != null) _cam.AddShake(0.6f, 0.5f);
+
+        // 1) 비틀거림 — 몸을 숙이고 피격 점멸이 이어진다
+        const float stagger = 1.4f;
+        float nextFlash = 0f;
+        for (float t = 0f; t < stagger; t += Time.deltaTime)
+        {
+            float w = Mathf.Clamp01(t / 0.3f);
+            _rig.LeanSpine(-introLeanAngle * 0.6f * w, w);
+            if (Time.time >= nextFlash) { _flashUntil = Time.time + 0.06f; nextFlash = Time.time + 0.22f; }
+            HoldStill();
+            yield return null;
+        }
+
+        // 2) 기를 끌어모은다 — 발밑 오라가 차오른다
+        GameSfx.PlayAt(Sfx.BossCharge, BodyCenter());
+        const float gather = 1.0f;
+        for (float t = 0f; t < gather; t += Time.deltaTime)
+        {
+            float k = Mathf.Clamp01(t / gather);
+            float w = 1f - k;
+            _rig.LeanSpine(-introLeanAngle * 0.6f * w, w);
+            _roarAura?.SetPower(k);
+            HoldStill();
+            yield return null;
+        }
+
+        // 3) 사라짐
+        Vector3 escapePoint = transform.position;
+        _roarAura?.Burst();
+        _flash?.Spawn(BodyCenter());
+        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 1.15f);
+        if (_cam != null) { _cam.AddShake(0.8f, 0.5f); _cam.AddFovKick(8f); }
+        SetHidden(true);
+        _roarAura?.SetPower(0f);
+        yield return new WaitForSeconds(1.2f);
+
+        // 4) 카메라를 플레이어에게 — 보스가 사라진 자리를 바라보는 시점으로
+        if (_cam != null && _targetT != null)
+        {
+            Vector3 to = escapePoint - _targetT.position;
+            to.y = 0f;
+            if (to.sqrMagnitude > 1e-8f) _cam.SetView(Quaternion.LookRotation(to).eulerAngles.y, 8f);
+        }
+        _cam?.SetCinematicFocus(null);
+        yield return new WaitForSeconds(1f);
+
+        // 5) 엔딩 대화 → 인사 → 타이틀
+        var ending = GetComponent<BossEndingCutscene>();
+        if (ending == null) ending = gameObject.AddComponent<BossEndingCutscene>();
+        yield return ending.Run(escapePoint);
     }
 
     /// <summary>피격 순간 몸을 붉게 점멸(MaterialPropertyBlock — 머티리얼을 복제하지 않는다).</summary>
@@ -2600,6 +2716,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
 
     public void ApplyRewindExtra(float value)
     {
+        if (_escaped) return;   // 이미 텔레포트로 달아났다 — 되감기로 되돌리지 않는다
         _health = Mathf.Clamp(value, 0f, maxHealth);
         // 과거의 살아있던 시점으로 돌아왔다면 되살아난다(보스는 파괴되지 않으므로 완전 복원)
         if (_health > 0f && _phase == Phase.Dead)
@@ -2702,7 +2819,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     {
         if (_targetDamage == null) return;
 
-        bool dodged = _targetController != null && _targetController.IsRolling;
+        bool dodged = _targetController != null && _targetController.IsInvulnerable;   // PlayerStats와 같은 기준(무적 구간)
         Vector3 normal = (transform.position - point).normalized;
         _targetDamage.TakeDamage(amount, point, normal); // 구르기 중이면 PlayerStats가 무효 처리(회피)
 

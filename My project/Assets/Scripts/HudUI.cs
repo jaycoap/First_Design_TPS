@@ -40,6 +40,19 @@ public class HudUI : MonoBehaviour
     private CanvasGroup _gameOver;
     private bool _restarting;
 
+    // 튜토리얼 안내판
+    private GameObject _tutorialRoot;
+    private Text _tutorialStep, _tutorialTitle, _tutorialBody;
+    private Image _tutorialFill, _tutorialCheck;
+
+    // 전투용 HUD 전체(스탯·능력·탄약·재장전) — 스토리 중에는 숨긴다
+    private GameObject _combatRoot;
+
+    // 스토리 대사창
+    private GameObject _storyRoot;
+    private Text _storySpeaker, _storyBody, _storyPrompt, _storyCounter;
+    private SegmentText _storyAlien;
+
     private Image _panelScan;          // 스탯 패널을 훑고 지나가는 밝은 선
     private RectTransform _panelScanRect;
 
@@ -81,6 +94,8 @@ public class HudUI : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void EnsureExists()
     {
+        // 타이틀 화면에는 게임 HUD(체력·탄약 등)를 띄우지 않는다 — 조작할 캐릭터 자체가 없다
+        if (FindFirstObjectByType<MainMenu>() != null) return;
         if (FindFirstObjectByType<HudUI>() == null)
             new GameObject("GameHUD").AddComponent<HudUI>();
     }
@@ -123,7 +138,13 @@ public class HudUI : MonoBehaviour
             _panelScan.color = new Color(0.55f, 0.9f, 1f, 0.14f * Mathf.Sin(t * Mathf.PI));
         }
 
+        // 스토리 씬에서는 대사창만 — 전투 HUD는 튜토리얼로 넘어가 새 씬의 HUD가 만들어질 때부터 보인다
+        bool combat = StoryController.Active == null;
+        if (_combatRoot != null && _combatRoot.activeSelf != combat) _combatRoot.SetActive(combat);
+
         UpdateReloadBar();
+        UpdateTutorial();
+        UpdateStory();
         UpdateAbilities();
         UpdateGameOver();
 
@@ -341,16 +362,24 @@ public class HudUI : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
+        // 전투용 HUD(스탯·능력·탄약·재장전)는 한 통에 모은다 — 스토리 씬에서는 통째로 숨긴다.
+        // 의자에 앉아 대사를 보는 장면에 체력·탄약 게이지가 떠 있으면 전투 화면처럼 읽힌다.
+        var combatGo = new GameObject("CombatHud", typeof(RectTransform));
+        combatGo.transform.SetParent(canvas.transform, false);
+        StretchFull((RectTransform)combatGo.transform, 0f);
+        _combatRoot = combatGo;
+        Transform combat = combatGo.transform;
+
         // 좌하단 스탯 패널: 어두운 판을 먼저 깔아 밝은 배경 위에서도 게이지가 읽히게 한다
-        BuildStatBackdrop(canvas.transform);
+        BuildStatBackdrop(combat);
 
         // 좌하단 스탯 바 3종
-        _hp = MakeBar(canvas.transform, "HP", 0, new Color(0.95f, 0.22f, 0.3f), warn: true);
-        _sp = MakeBar(canvas.transform, "SP", 1, new Color(0.35f, 0.9f, 0.45f));
-        _tf = MakeBar(canvas.transform, "TF", 2, new Color(0.35f, 0.72f, 1f));
+        _hp = MakeBar(combat, "HP", 0, new Color(0.95f, 0.22f, 0.3f), warn: true);
+        _sp = MakeBar(combat, "SP", 1, new Color(0.35f, 0.9f, 0.45f));
+        _tf = MakeBar(combat, "TF", 2, new Color(0.35f, 0.72f, 1f));
 
         // 우하단 탄약 판(글자만 떠 있으면 좌하단 패널과 짝이 맞지 않는다)
-        var ammoPanel = MakeAngled(canvas.transform, "AmmoPanel", new Color(0.03f, 0.05f, 0.09f, 0.55f));
+        var ammoPanel = MakeAngled(combat, "AmmoPanel", new Color(0.03f, 0.05f, 0.09f, 0.55f));
         var apRt = ammoPanel.rectTransform;
         apRt.anchorMin = apRt.anchorMax = apRt.pivot = new Vector2(1f, 0f);
         apRt.anchoredPosition = new Vector2(-30f, 30f);
@@ -369,14 +398,14 @@ public class HudUI : MonoBehaviour
         atRt.sizeDelta = new Vector2(160f, 18f);
 
         // 우하단 탄약 표시
-        _ammoText = MakeText(canvas.transform, "Ammo", 60, FontStyle.Bold, TextAnchor.LowerRight);
+        _ammoText = MakeText(combat, "Ammo", 60, FontStyle.Bold, TextAnchor.LowerRight);
         var ammoRt = _ammoText.rectTransform;
         ammoRt.anchorMin = ammoRt.anchorMax = ammoRt.pivot = new Vector2(1f, 0f);
         ammoRt.anchoredPosition = new Vector2(-48f, 44f);
         ammoRt.sizeDelta = new Vector2(360f, 70f);
 
         // 재장전 표시(탄약 위)
-        _reloadText = MakeText(canvas.transform, "Reloading", 30, FontStyle.Bold, TextAnchor.LowerRight);
+        _reloadText = MakeText(combat, "Reloading", 30, FontStyle.Bold, TextAnchor.LowerRight);
         _reloadText.text = "RELOADING...";
         _reloadText.color = new Color(1f, 0.7f, 0.2f);
         var rlRt = _reloadText.rectTransform;
@@ -385,8 +414,10 @@ public class HudUI : MonoBehaviour
         rlRt.sizeDelta = new Vector2(360f, 38f);
         _reloadText.enabled = false;
 
-        BuildReloadBar(canvas.transform);
-        BuildAbilityChips(canvas.transform);
+        BuildReloadBar(combat);
+        BuildAbilityChips(combat);
+        BuildTutorial(canvas.transform);
+        BuildStory(canvas.transform);
         BuildBossBar(canvas.transform);
         BuildJudgmentWarning(canvas.transform);
         BuildGameOver(canvas.transform);
@@ -661,8 +692,253 @@ public class HudUI : MonoBehaviour
         _reloadBarRoot.SetActive(false);
     }
 
+    /// <summary>
+    /// 튜토리얼 안내판. 화면 <b>오른쪽 위</b>에 세운다 —
+    /// 크로스헤어(가운데)와 스탯·탄약(아래 양쪽)을 모두 피하면서, 시선이 자연스럽게 닿는 자리다.
+    /// 보스 체력 바(위 가운데)는 튜토리얼 중에 뜨지 않으므로 자리가 겹치지 않는다.
+    /// </summary>
+    private void BuildTutorial(Transform parent)
+    {
+        // 본문이 네다섯 줄까지 늘어나는 단계가 있어(재장전) 높이를 넉넉히 잡는다
+        const float W = 440f, H = 200f;
+        var accent = new Color(0.45f, 0.85f, 1f);
+
+        var root = MakeAngled(parent, "Tutorial", new Color(0.03f, 0.05f, 0.09f, 0.72f));
+        _tutorialRoot = root.gameObject;
+        var rt = root.rectTransform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
+        rt.anchoredPosition = new Vector2(-40f, -40f);
+        rt.sizeDelta = new Vector2(W, H);
+
+        AddScanlines(root.transform, 0.05f);
+        var edge = MakeAngled(root.transform, "Edge", new Color(accent.r, accent.g, accent.b, 0.5f), outline: true);
+        StretchFull(edge.rectTransform, 0f);
+        AddCornerBrackets(root.transform, new Color(accent.r, accent.g, accent.b, 0.9f), 22f, 3f);
+
+        // 머리말: 장비 정비 표시 + 단계 번호
+        var tag = MakeText(root.transform, "Tag", 13, FontStyle.Bold, TextAnchor.UpperLeft);
+        tag.text = Spaced(_korean ? "장비 정비" : "MAINTENANCE");
+        tag.color = new Color(accent.r, accent.g, accent.b, 0.8f);
+        var tagRt = tag.rectTransform;
+        tagRt.anchorMin = tagRt.anchorMax = tagRt.pivot = new Vector2(0f, 1f);
+        tagRt.anchoredPosition = new Vector2(16f, -12f);
+        tagRt.sizeDelta = new Vector2(200f, 18f);
+
+        _tutorialStep = MakeText(root.transform, "StepNo", 13, FontStyle.Bold, TextAnchor.UpperRight);
+        _tutorialStep.color = new Color(accent.r, accent.g, accent.b, 0.8f);
+        var snRt = _tutorialStep.rectTransform;
+        snRt.anchorMin = snRt.anchorMax = snRt.pivot = new Vector2(1f, 1f);
+        snRt.anchoredPosition = new Vector2(-16f, -12f);
+        snRt.sizeDelta = new Vector2(120f, 18f);
+
+        _tutorialTitle = MakeText(root.transform, "Title", 26, FontStyle.Bold, TextAnchor.UpperLeft);
+        _tutorialTitle.color = Color.white;
+        var ttRt = _tutorialTitle.rectTransform;
+        ttRt.anchorMin = new Vector2(0f, 1f);
+        ttRt.anchorMax = new Vector2(1f, 1f);
+        ttRt.pivot = new Vector2(0.5f, 1f);
+        ttRt.offsetMax = new Vector2(-16f, -32f);   // 위에서 32
+        ttRt.offsetMin = new Vector2(16f, -66f);    // 높이 34
+
+        // 본문은 줄바꿈이 필요하므로 Overflow를 끄고 감싸게 둔다
+        _tutorialBody = MakeText(root.transform, "Body", 16, FontStyle.Normal, TextAnchor.UpperLeft);
+        _tutorialBody.color = new Color(0.82f, 0.92f, 1f);
+        _tutorialBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+        _tutorialBody.verticalOverflow = VerticalWrapMode.Truncate;
+        var tbRt = _tutorialBody.rectTransform;
+        tbRt.anchorMin = new Vector2(0f, 0f);
+        tbRt.anchorMax = new Vector2(1f, 1f);
+        tbRt.offsetMin = new Vector2(16f, 24f);
+        tbRt.offsetMax = new Vector2(-16f, -70f);
+
+        // 진행 막대(아래 가장자리) — 얼마나 왔는지 한 줄로 보여 준다
+        var track = MakeImage(root.transform, "Track", new Color(1f, 1f, 1f, 0.1f));
+        var trRt = track.rectTransform;
+        trRt.anchorMin = new Vector2(0f, 0f);
+        trRt.anchorMax = new Vector2(1f, 0f);
+        trRt.pivot = new Vector2(0.5f, 0f);
+        trRt.anchoredPosition = new Vector2(0f, 10f);
+        trRt.sizeDelta = new Vector2(-32f, 4f);
+
+        _tutorialFill = MakeImage(track.transform, "Fill", accent);
+        var tfRt = _tutorialFill.rectTransform;
+        tfRt.anchorMin = Vector2.zero;
+        tfRt.anchorMax = Vector2.one;
+        tfRt.offsetMin = tfRt.offsetMax = Vector2.zero;
+        _tutorialFill.type = Image.Type.Filled;
+        _tutorialFill.fillMethod = Image.FillMethod.Horizontal;
+        _tutorialFill.fillOrigin = (int)Image.OriginHorizontal.Left;
+        _tutorialFill.fillAmount = 0f;
+
+        // 단계를 마쳤을 때 잠깐 켜지는 표시(칸 전체가 밝아진다)
+        _tutorialCheck = MakeAngled(root.transform, "Clear", new Color(accent.r, accent.g, accent.b, 0f));
+        StretchFull(_tutorialCheck.rectTransform, 0f);
+
+        _tutorialRoot.SetActive(false);
+    }
+
+    /// <summary>튜토리얼 안내판 갱신. 튜토리얼이 없으면 판 자체가 꺼진다.</summary>
+    private void UpdateTutorial()
+    {
+        if (_tutorialRoot == null) return;
+
+        var tut = TutorialController.Active;
+        bool show = tut != null;
+        if (_tutorialRoot.activeSelf != show) _tutorialRoot.SetActive(show);
+        if (!show) return;
+
+        tut.GetStepText(_korean, out string title, out string body);
+        _tutorialTitle.text = title;
+        _tutorialBody.text = body;
+        _tutorialStep.text = tut.CurrentStep == TutorialController.Step.Done
+            ? (_korean ? "완료" : "DONE")
+            : $"{tut.StepNumber} / {tut.StepTotal}   ESC " + (_korean ? "건너뛰기" : "SKIP");
+
+        _tutorialFill.fillAmount = tut.Progress01;
+
+        // 단계를 막 끝냈으면 판이 한 번 밝아졌다가 가라앉는다 — '됐다'는 신호
+        float flash = tut.Cleared ? 0.16f : 0f;
+        var c = _tutorialCheck.color;
+        _tutorialCheck.color = new Color(c.r, c.g, c.b,
+            Mathf.MoveTowards(c.a, flash, 0.9f * Time.unscaledDeltaTime));
+    }
+
+    /// <summary>
+    /// 스토리 대사창. 화면 <b>아래 가운데</b>에 둔다 — 영화·비주얼노벨의 자막 자리와 같아서
+    /// 낯설지 않고, 인물(화면 위쪽)을 가리지 않는다. 튜토리얼 안내판(오른쪽 위)과는
+    /// 자리가 겹치지 않으므로 — 실제로 두 컴포넌트가 같은 씬에 동시에 있을 일은 없지만
+    /// (스토리 씬과 튜토리얼 씬은 분리돼 있다), 자리를 나눠 둔 편이 안전하다.
+    /// </summary>
+    private void BuildStory(Transform parent)
+    {
+        const float W = 900f, H = 190f;
+        var accent = new Color(0.55f, 0.8f, 1f);
+
+        var root = MakeAngled(parent, "Story", new Color(0.02f, 0.03f, 0.06f, 0.8f));
+        _storyRoot = root.gameObject;
+        var rt = root.rectTransform;
+        rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0f);
+        rt.anchoredPosition = new Vector2(0f, 56f);
+        rt.sizeDelta = new Vector2(W, H);
+
+        AddScanlines(root.transform, 0.05f);
+        var edge = MakeAngled(root.transform, "Edge", new Color(accent.r, accent.g, accent.b, 0.5f), outline: true);
+        StretchFull(edge.rectTransform, 0f);
+        AddCornerBrackets(root.transform, new Color(accent.r, accent.g, accent.b, 0.9f), 26f, 4f);
+
+        // 화자 이름표 — 왼쪽 위, 액센트 판 위에 어두운 글자(능력 슬롯의 키 배지와 같은 규칙)
+        var speakerBg = MakeAngled(root.transform, "SpeakerBg", accent, cornerScale: 2.4f);
+        var sbRt = speakerBg.rectTransform;
+        sbRt.anchorMin = sbRt.anchorMax = sbRt.pivot = new Vector2(0f, 1f);
+        sbRt.anchoredPosition = new Vector2(22f, -18f);
+        sbRt.sizeDelta = new Vector2(180f, 34f);
+
+        _storySpeaker = MakeText(speakerBg.transform, "Speaker", 17, FontStyle.Bold, TextAnchor.MiddleCenter);
+        _storySpeaker.color = new Color(0.04f, 0.05f, 0.08f);
+        StretchFull(_storySpeaker.rectTransform, 4f);
+
+        _storyBody = MakeText(root.transform, "Body", 22, FontStyle.Normal, TextAnchor.UpperLeft);
+        _storyBody.color = new Color(0.9f, 0.95f, 1f);
+        _storyBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+        _storyBody.verticalOverflow = VerticalWrapMode.Truncate;
+        _storyBody.lineSpacing = 1.15f;
+        var sbdRt = _storyBody.rectTransform;
+        sbdRt.anchorMin = new Vector2(0f, 0f);
+        sbdRt.anchorMax = new Vector2(1f, 1f);
+        sbdRt.offsetMin = new Vector2(28f, 20f);
+        sbdRt.offsetMax = new Vector2(-28f, -66f);
+
+        _storyPrompt = MakeText(root.transform, "Prompt", 14, FontStyle.Bold, TextAnchor.LowerRight);
+        _storyPrompt.color = new Color(accent.r, accent.g, accent.b, 0.85f);
+        var spRt = _storyPrompt.rectTransform;
+        spRt.anchorMin = spRt.anchorMax = spRt.pivot = new Vector2(1f, 0f);
+        spRt.anchoredPosition = new Vector2(-22f, 14f);
+        spRt.sizeDelta = new Vector2(320f, 20f);
+
+        // 외계어 줄 — 글자 대신 세그먼트를 뒤섞은 기호(보스 눈빛과 같은 보라색). 평소엔 꺼져 있다.
+        var alienImg = MakeImage(root.transform, "Alien", Color.white);
+        _storyAlien = alienImg.gameObject.AddComponent<SegmentText>();
+        _storyAlien.cell = new Vector2(22f, 36f);
+        _storyAlien.spacing = 8f;
+        _storyAlien.thickness = 4.5f;
+        _storyAlien.gap = 1.2f;
+        _storyAlien.offAlpha = 0.06f;
+        _storyAlien.top = new Color(0.9f, 0.7f, 1f);
+        _storyAlien.bottom = new Color(0.6f, 0.25f, 1f);
+        var alRt = alienImg.rectTransform;
+        alRt.anchorMin = alRt.anchorMax = alRt.pivot = new Vector2(0f, 1f);
+        alRt.anchoredPosition = new Vector2(30f, -64f);
+        alienImg.gameObject.SetActive(false);
+
+        _storyCounter = MakeText(root.transform, "Counter", 13, FontStyle.Bold, TextAnchor.LowerLeft);
+        _storyCounter.color = new Color(accent.r, accent.g, accent.b, 0.6f);
+        var scRt = _storyCounter.rectTransform;
+        scRt.anchorMin = scRt.anchorMax = scRt.pivot = new Vector2(0f, 0f);
+        scRt.anchoredPosition = new Vector2(22f, 14f);
+        scRt.sizeDelta = new Vector2(160f, 20f);
+
+        _storyRoot.SetActive(false);
+    }
+
+    /// <summary>외계어 한 줄의 글자 자리(단어 길이만 쓰인다 — 실제 모양은 세그먼트 씨앗이 정한다).</summary>
+    private const string AlienLine = "XXXX XXXXX XX XXXX XXXXXX";   // 25자리 — 판 너비 안에 들어간다
+
+    /// <summary>
+    /// 스토리 대사창 갱신. 스토리 씬의 대사가 우선이고, 없으면 컷신 대사(<see cref="CutsceneDialogue"/> —
+    /// 보스 씬 도착 연출 등)를 같은 판에 그린다. 둘 다 없으면 판 자체가 꺼진다.
+    /// </summary>
+    private void UpdateStory()
+    {
+        if (_storyRoot == null) return;
+
+        var story = StoryController.Active;
+        bool fromStory = story != null && story.HasBeat;
+        bool show = fromStory || CutsceneDialogue.Showing;
+        if (_storyRoot.activeSelf != show) _storyRoot.SetActive(show);
+        if (!show) return;
+
+        string speaker, body;
+        bool alien = false;
+        if (fromStory) story.GetBeatText(_korean, out speaker, out body);
+        else
+        {
+            CutsceneDialogue.Get(_korean, out speaker, out body);
+            alien = CutsceneDialogue.Alien;
+        }
+
+        bool hasSpeaker = !string.IsNullOrEmpty(speaker);
+        _storySpeaker.transform.parent.gameObject.SetActive(hasSpeaker);
+        _storySpeaker.text = speaker;
+
+        // 외계어: 기호 줄을 켜고, 본문은 그 아래 작은 자막으로 내린다
+        if (_storyAlien.gameObject.activeSelf != alien) _storyAlien.gameObject.SetActive(alien);
+        if (alien)
+        {
+            _storyAlien.Text = body.Length > 0 ? AlienLine : "";
+            _storyAlien.AlienSeed = CutsceneDialogue.AlienSeed == 0 ? 1 : CutsceneDialogue.AlienSeed;
+            _storyAlien.rectTransform.sizeDelta = new Vector2(_storyAlien.Width, _storyAlien.cell.y);
+        }
+        _storyBody.fontSize = alien ? 15 : 22;
+        _storyBody.color = alien ? new Color(0.75f, 0.65f, 0.9f, 0.85f) : new Color(0.9f, 0.95f, 1f);
+
+        // 화자가 없을 때(내레이션)는 이름표가 차지하던 자리만큼 본문을 위로 채운다
+        var bodyRt = _storyBody.rectTransform;
+        bodyRt.offsetMax = new Vector2(bodyRt.offsetMax.x, alien ? -112f : hasSpeaker ? -66f : -24f);
+        _storyBody.text = body;
+
+        _storyCounter.text = fromStory
+            ? $"{story.BeatNumber} / {story.BeatTotal}   ESC " + (_korean ? "건너뛰기" : "SKIP")
+            : "";
+
+        // 천천히 깜빡이는 진행 안내 — 대사창이 '멈춰 있지 않다'는 인상을 준다
+        float blink = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 3f);
+        _storyPrompt.text = _korean ? "클릭 / SPACE 로 계속" : "CLICK / SPACE TO CONTINUE";
+        var pc = _storyPrompt.color;
+        _storyPrompt.color = new Color(pc.r, pc.g, pc.b, blink);
+    }
+
     /// <summary>부모를 가득 채우되 사방으로 padding만큼 안쪽에 둔다.</summary>
-    private static void StretchFull(RectTransform rt, float padding)
+    internal static void StretchFull(RectTransform rt, float padding)
     {
         rt.anchorMin = Vector2.zero;
         rt.anchorMax = Vector2.one;
@@ -671,7 +947,7 @@ public class HudUI : MonoBehaviour
     }
 
     /// <summary>화면 중앙 기준으로 y만큼 띄워 배치.</summary>
-    private static void PlaceCentered(RectTransform rt, float y, Vector2 size)
+    internal static void PlaceCentered(RectTransform rt, float y, Vector2 size)
     {
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
         rt.anchoredPosition = new Vector2(0f, y);
@@ -812,7 +1088,7 @@ public class HudUI : MonoBehaviour
 
         // 이름표는 막대 위로 나가므로 껍데기(root)에 단다 — 몸통에 달면 마스크에 잘린다
         var label = MakeText(root.transform, "Label", 24, FontStyle.Bold, TextAnchor.LowerCenter);
-        label.text = Spaced("ALIEN MONSTER");
+        label.text = Spaced("DESTROYER");   // 행성을 파괴한 존재 — 스토리상 이름(디스트로이어)
         label.color = new Color(1f, 0.9f, 1f);
         var labRt = label.rectTransform;
         labRt.anchorMin = new Vector2(0f, 1f);
@@ -956,7 +1232,7 @@ public class HudUI : MonoBehaviour
         rt.offsetMax = new Vector2(-padding, 0f);
     }
 
-    private Image MakeImage(Transform parent, string name, Color color)
+    internal static Image MakeImage(Transform parent, string name, Color color)
     {
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
@@ -1119,7 +1395,7 @@ public class HudUI : MonoBehaviour
     /// 1보다 크면 깎인 모서리가 그만큼 작아진다. 작은 부품(재장전 막대 등)에서
     /// 컷이 상대적으로 너무 커 보이는 것을 막는다.
     /// </param>
-    private Image MakeAngled(Transform parent, string name, Color color,
+    internal static Image MakeAngled(Transform parent, string name, Color color,
                              bool outline = false, float cornerScale = 1f)
     {
         var img = MakeImage(parent, name, color);
@@ -1130,7 +1406,7 @@ public class HudUI : MonoBehaviour
     }
 
     /// <summary>네 귀퉁이에 꺾쇠를 붙인다 — 조준 프레임 같은 인상을 준다.</summary>
-    private void AddCornerBrackets(Transform parent, Color color, float size, float inset = 0f)
+    internal static void AddCornerBrackets(Transform parent, Color color, float size, float inset = 0f)
     {
         // 0=좌하 1=우하 2=우상 3=좌상.
         // 회전이 아니라 <b>스케일 뒤집기</b>로 방향을 맞춘다 — 앵커를 귀퉁이에 두고 회전시키면
@@ -1168,7 +1444,7 @@ public class HudUI : MonoBehaviour
     }
 
     /// <summary>주사선을 아주 옅게 깐다(장비 디스플레이 질감).</summary>
-    private void AddScanlines(Transform parent, float alpha)
+    internal static void AddScanlines(Transform parent, float alpha)
     {
         var img = MakeImage(parent, "Scanlines", new Color(0.55f, 0.85f, 1f, alpha));
         img.sprite = ScanlineSprite;
@@ -1187,7 +1463,7 @@ public class HudUI : MonoBehaviour
     }
 
     /// <summary>글자 사이를 벌린다(레거시 Text에는 자간이 없어 공백으로 흉내낸다).</summary>
-    private static string Spaced(string s)
+    internal static string Spaced(string s)
     {
         if (string.IsNullOrEmpty(s)) return s;
         var sb = new System.Text.StringBuilder(s.Length * 2);

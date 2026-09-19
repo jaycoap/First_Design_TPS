@@ -40,6 +40,8 @@ public class ThirdPersonCamera : MonoBehaviour
     [Header("충돌(벽 뚫림 방지)")]
     [SerializeField] private LayerMask collisionMask = ~0;
     [SerializeField] private float collisionRadius = 0.2f;
+    [Tooltip("벽에 막혀 당겨졌던 카메라가 트인 뒤 원래 거리로 물러나는 속도(작을수록 천천히)")]
+    [SerializeField] private float armRecoverSpeed = 5f;
 
     [Header("역동 연출 - 시간역행")]
     [Tooltip("역행 중 넓어지는 FOV(도)")]
@@ -64,8 +66,10 @@ public class ThirdPersonCamera : MonoBehaviour
     private float _yaw;
     private float _pitch;
     private float _currentDistance;
+    private float _armLength = -1f;   // 벽 보정이 반영된 실제 카메라 거리(-1 = 아직 없음)
     private Vector2 _currentShoulder;
     private Camera _cam;
+    private ArenaWall _arena;   // 맵 경계 — 카메라가 이 밖으로 나가지 않게 한다
     private bool _isAiming;
 
     // 역동 연출 상태(모두 unscaledDeltaTime으로 감쇠 — 슬로우모션에도 반응이 무뎌지지 않게)
@@ -152,6 +156,28 @@ public class ThirdPersonCamera : MonoBehaviour
         if (focus != null) _focusAngle = _yaw + 150f; // 뒤쪽 비스듬한 각도에서 시작
     }
 
+    /// <summary>
+    /// 컷신 중 플레이어 시점을 원하는 방향으로 부드럽게 돌린다(매 프레임 호출).
+    /// 컷신 초점(<see cref="SetCinematicFocus"/>)과 달리 평소 어깨 너머 시점 그대로 방향만 바꾼다 —
+    /// 도착 연출에서 걷는 캐릭터의 등 뒤를 따라가게 할 때 쓴다.
+    /// </summary>
+    public void GuideView(float yaw, float pitch, float sharpness = 3f)
+    {
+        float k = 1f - Mathf.Exp(-sharpness * Time.deltaTime);
+        _yaw = Mathf.LerpAngle(_yaw, yaw, k);
+        _pitch = Mathf.Lerp(_pitch, Mathf.Clamp(pitch, minPitch, maxPitch), k);
+    }
+
+    /// <summary>
+    /// 플레이어 시점 방향을 바로 정한다. 컷신 초점을 쓰는 동안 호출하면 화면에는 보이지 않다가,
+    /// 초점을 풀 때 이 방향으로 블렌드되어 돌아온다 — 보스 등장 뒤 보스를 마주 보고 시작하게 할 때.
+    /// </summary>
+    public void SetView(float yaw, float pitch)
+    {
+        _yaw = yaw;
+        _pitch = Mathf.Clamp(pitch, minPitch, maxPitch);
+    }
+
     /// <summary>컷신 카메라가 완전히 잡혔는가(연출 타이밍을 맞출 때 참고).</summary>
     public bool CinematicReady => _focusWeight > 0.98f;
 
@@ -184,9 +210,9 @@ public class ThirdPersonCamera : MonoBehaviour
     private void Update()
     {
         if (Mouse.current == null) return;
-        if (BossController.CutsceneActive) return; // 컷신 중엔 시점 조작을 막는다
+        if (BossController.CutsceneActive || StoryController.StoryActive) return; // 컷신·스토리 중엔 시점 조작을 막는다
 
-        Vector2 delta = Mouse.current.delta.ReadValue() * mouseSensitivity;
+        Vector2 delta = Mouse.current.delta.ReadValue() * (mouseSensitivity * GameSettings.MouseSensitivity);
         _yaw += delta.x;
         _pitch -= delta.y;
         _pitch = Mathf.Clamp(_pitch, minPitch, maxPitch);
@@ -227,15 +253,23 @@ public class ThirdPersonCamera : MonoBehaviour
         Vector3 shoulderOffset = rotation * new Vector3(_currentShoulder.x, _currentShoulder.y, 0f);
         Vector3 pivotWithShoulder = pivot + shoulderOffset;
 
-        Vector3 desiredPos = pivotWithShoulder - rotation * Vector3.forward * _currentDistance;
+        // 어깨 쪽으로 옮기는 구간도 벽에 막히면 거기서 멈춘다.
+        // 이 구간을 검사하지 않으면 좁은 복도에서 기준점 자체가 벽 너머로 넘어가고,
+        // 아래 구체 검사는 벽 '밖'에서 출발하게 돼 아무것도 막지 못한다.
+        pivotWithShoulder = CastClamp(pivot, pivotWithShoulder);
 
-        // 벽 충돌 시 카메라를 앞으로 당김
-        if (Physics.SphereCast(pivotWithShoulder, collisionRadius,
-                (desiredPos - pivotWithShoulder).normalized,
-                out RaycastHit hit, _currentDistance, collisionMask, QueryTriggerInteraction.Ignore))
-        {
-            desiredPos = pivotWithShoulder + (desiredPos - pivotWithShoulder).normalized * (hit.distance);
-        }
+        // 벽 충돌 시 카메라를 앞으로 당긴다. 막히면 즉시 당기고, 트이면 천천히 물러난다 —
+        // 벽 모서리를 스칠 때 매 프레임 거리가 확 줄었다 늘었다 하며 화면이 튀지 않게.
+        Vector3 armDir = -(rotation * Vector3.forward);
+        float clear = ArmClearance(pivotWithShoulder, armDir, _currentDistance);
+        if (_armLength < 0f || clear < _armLength) _armLength = clear;
+        else _armLength = Mathf.Lerp(_armLength, clear, 1f - Mathf.Exp(-armRecoverSpeed * Time.deltaTime));
+        Vector3 desiredPos = pivotWithShoulder + armDir * _armLength;
+
+        // 맵(아레나 벽) 밖으로 나가면 넘어간 만큼 캐릭터 쪽으로 당긴다.
+        // 복도 끝이 트여 있거나 모델에 틈이 있으면 위의 충돌 검사로는 막을 면이 없다.
+        // (아레나 벽 자체는 총알·카메라를 막지 않도록 충돌 마스크에서 빼 두었으므로 여기서 따로 본다)
+        desiredPos = KeepInsideArena(pivot, desiredPos);
 
         // 흔들림은 화면 기준(카메라 로컬)으로 더한다 — 벽 보정 이후라 카메라가 벽을 뚫지 않는다
         if (_shakeAmp > 0.001f)
@@ -266,9 +300,7 @@ public class ThirdPersonCamera : MonoBehaviour
             if (reach > 1e-4f)
             {
                 Vector3 dir = fromLook / reach;
-                if (Physics.SphereCast(look, collisionRadius, dir, out RaycastHit cineHit,
-                                       reach, collisionMask, QueryTriggerInteraction.Ignore))
-                    cinePos = look + dir * cineHit.distance;
+                cinePos = look + dir * ArmClearance(look, dir, reach, _focus);   // 대상 자신의 몸은 벽으로 치지 않는다
             }
 
             Quaternion cineRot = Quaternion.LookRotation((look - cinePos).sqrMagnitude > 1e-6f
@@ -276,11 +308,101 @@ public class ThirdPersonCamera : MonoBehaviour
 
             desiredPos = Vector3.Lerp(desiredPos, cinePos, _focusWeight);
             rotation = Quaternion.Slerp(rotation, cineRot, _focusWeight);
+            desiredPos = KeepInsideArena(look, desiredPos);
         }
 
         transform.position = desiredPos;
         transform.rotation = rotation;
     }
+
+    /// <summary>from → to 사이에 벽이 있으면 그 앞에서 멈춘 지점을, 없으면 to를 돌려준다.</summary>
+    private Vector3 CastClamp(Vector3 from, Vector3 to)
+    {
+        Vector3 d = to - from;
+        float len = d.magnitude;
+        if (len < 1e-5f) return to;
+        d /= len;
+        return from + d * ArmClearance(from, d, len);
+    }
+
+    /// <summary>
+    /// from에서 dir 쪽으로 벽에 막히지 않고 갈 수 있는 거리(최대 len).
+    ///
+    /// SphereCast는 <b>출발할 때 이미 겹쳐 있는 물체를 무시한다</b>. 플레이어가 벽에 딱 붙으면
+    /// 머리 쪽 기준점의 검사 구체가 벽에 반쯤 박힌 채 출발해, 그 벽을 못 보고 그대로 통과한다 —
+    /// 카메라가 벽 너머로 튀어 나가던 원인. 그래서 출발점이 박혀 있으면 구체를 줄여 다시 보고,
+    /// 가장 작은 구체까지 박혀 있으면 아예 뒤로 빼지 않는다(벽 밖을 비추는 것보다 가까운 편이 낫다).
+    /// </summary>
+    private float ArmClearance(Vector3 from, Vector3 dir, float len, Transform ignore = null)
+    {
+        float r = ProbeRadius(from, ignore);
+        if (r <= 0f) return 0f;
+        return Physics.SphereCast(from, r, dir, out RaycastHit hit, len, collisionMask, QueryTriggerInteraction.Ignore)
+            ? hit.distance
+            : len;
+    }
+
+    /// <summary>from에 벽과 겹치지 않고 놓을 수 있는 가장 큰 검사 구체 반지름(없으면 0).</summary>
+    private float ProbeRadius(Vector3 from, Transform ignore)
+    {
+        float r = collisionRadius;
+        for (int i = 0; i < 3; i++, r *= 0.4f)
+            if (!Embedded(from, r, ignore)) return r;
+        return 0f;
+    }
+
+    private readonly Collider[] _overlaps = new Collider[16];
+
+    private static Transform BodyOf(Transform t)
+    {
+        if (t == null) return null;
+        var cc = t.GetComponentInParent<CharacterController>();
+        return cc != null ? cc.transform : t;
+    }
+
+    /// <summary>p의 반지름 r 구체가 벽(플레이어 자신·ignore·트리거 제외)과 겹치는가.</summary>
+    private bool Embedded(Vector3 p, float r, Transform ignore)
+    {
+        int n = Physics.OverlapSphereNonAlloc(p, r, _overlaps, collisionMask, QueryTriggerInteraction.Ignore);
+        // root가 아니라 캐릭터 본체(CharacterController가 붙은 오브젝트) 기준 — 플레이어가 맵 오브젝트
+        // 아래에 들어가 있으면 root는 맵 전체라, 벽까지 '내 몸'으로 쳐서 무시해 버린다.
+        Transform self = BodyOf(target);
+        Transform other = BodyOf(ignore);
+        for (int i = 0; i < n; i++)
+        {
+            var t = _overlaps[i].transform;
+            if (self != null && t.IsChildOf(self)) continue;
+            if (other != null && t.IsChildOf(other)) continue;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 카메라가 맵 경계(ArenaWall) 밖이면, anchor(캐릭터 쪽)를 향해 경계 안쪽까지 끌어당긴다.
+    /// 경계는 원이 아닐 수 있어(복도·방 모양 프로필) 직선 거리로 한 번에 못 구하므로
+    /// 선분 위를 이분 탐색해 "안쪽인 가장 먼 점"을 찾는다.
+    /// </summary>
+    private Vector3 KeepInsideArena(Vector3 anchor, Vector3 pos)
+    {
+        if (_arena == null) _arena = FindFirstObjectByType<ArenaWall>();   // 씬이 바뀌면 다시 찾는다
+        if (_arena == null) return pos;
+
+        float margin = collisionRadius * 2f;   // 경계에 딱 붙으면 근평면이 경계 밖을 비춘다
+        if (Inside(pos, margin)) return pos;
+        if (!Inside(anchor, margin)) return pos;   // 캐릭터부터 밖이면 당겨도 소용없다
+
+        float lo = 0f, hi = 1f;   // lo = 안, hi = 밖
+        for (int i = 0; i < 12; i++)
+        {
+            float mid = (lo + hi) * 0.5f;
+            if (Inside(Vector3.Lerp(anchor, pos, mid), margin)) lo = mid; else hi = mid;
+        }
+        return Vector3.Lerp(anchor, pos, lo);
+    }
+
+    private bool Inside(Vector3 p, float margin)
+        => _arena.Contains(p, margin) && p.y < _arena.Top - margin;
 
     /// <summary>임펄스(흔들림/FOV/롤) 감쇠와 역행 연출 가중치 갱신. 슬로우모션에도 무뎌지지 않게 unscaled 사용.</summary>
     private void UpdateDynamics()

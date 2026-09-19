@@ -234,10 +234,8 @@ public class TimeShiftController : MonoBehaviour
                 AimGhostAtTarget(AimPointOf(_supportTarget));
         }
 
-        // 컷신 중·사망 후에는 시간 능력도 잠근다(사망 후 R은 재시작 전용)
-        // 컷신 중과 사망 후에는 시간 능력을 잠근다(사망 후 R은 재시작 전용이다)
-        if (Keyboard.current == null || BossController.CutsceneActive) return;
-        if (_stats != null && _stats.IsDead) return;
+        // 컷신 중·스토리 대사 중·사망 후에는 시간 능력도 잠근다(사망 후 R은 재시작 전용)
+        if (Keyboard.current == null || BossController.CutsceneActive || StoryController.StoryActive) return;
         if (_stats != null && _stats.IsDead) return;
 
         // 협공(G): 사격 중에도 끊김 없이 즉시 발동

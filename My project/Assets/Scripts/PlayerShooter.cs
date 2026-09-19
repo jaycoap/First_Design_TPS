@@ -209,6 +209,17 @@ public class PlayerShooter : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// 탄창을 거의 비운다(튜토리얼 재장전 단계 전용).
+    /// 탄이 가득한 상태에서는 R을 눌러도 <see cref="StartReload"/>가 즉시 반환하므로,
+    /// "눌렀는데 아무 일도 안 일어난다"가 되어 단계를 넘길 수 없다.
+    /// </summary>
+    public void DrainAmmoForTutorial(int leave)
+    {
+        if (_reloading) return;
+        _ammo = Mathf.Clamp(leave, 0, magazineSize);
+    }
+
     /// <summary>최근에 발사했는가(발사 모션이 재생될 동안). UpperBody 레이어를 켜두는 데 쓴다.</summary>
     public bool FiredRecently => Time.time - _lastFireTime < fireMotionHold;
 
@@ -286,6 +297,7 @@ public class PlayerShooter : MonoBehaviour
 
         bool canFire = !TimeShiftController.RewindActive   // 시간역행 역재생 중엔 조작이 잠긴다
                        && !BossController.CutsceneActive   // 등장 컷신 중에도 잠근다
+                       && !StoryController.StoryActive     // 스토리 대사 중에도 잠근다
                        && !(_stats != null && _stats.IsDead) // 사망 후 R은 재시작 전용이다
                        && !rolling
                        && !_reloading                      // 재장전 플래그가 살아 있는 동안

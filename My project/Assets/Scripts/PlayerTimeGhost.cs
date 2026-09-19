@@ -14,6 +14,10 @@ public class PlayerTimeGhost : MonoBehaviour
     [SerializeField] private float delay = 5f;
     [Tooltip("고스트 색(반투명)")]
     [SerializeField] private Color ghostColor = new Color(0.45f, 0.85f, 1f, 0.35f);
+    [Tooltip("평소에도 5초 전 고스트를 보여 줄지.\n" +
+             "끄면 기록은 그대로 해서 T(되감기)·G(협공)는 똑같이 동작하고, " +
+             "고스트는 협공 사격 중에만 나타난다(스토리·튜토리얼 씬은 꺼 둔다).")]
+    [SerializeField] private bool showIdleGhost = true;
 
     [Header("시간역행 잔상")]
     [Tooltip("역행 중 잔상을 남길 간격(초). 작을수록 촘촘하다.")]
@@ -206,11 +210,11 @@ public class PlayerTimeGhost : MonoBehaviour
 
         if (found == null)
         {
-            if (_shown) { _shown = false; _ghost.SetActive(false); }
+            if (_shown) { _shown = false; ApplyGhostVisibility(); }
             return;
         }
 
-        if (!_shown) { _shown = true; _ghost.SetActive(true); }
+        if (!_shown) { _shown = true; ApplyGhostVisibility(); }
         _ghost.transform.SetPositionAndRotation(found.pos, found.rot);
         for (int i = 0; i < _boneCount; i++)
         {
@@ -241,7 +245,22 @@ public class PlayerTimeGhost : MonoBehaviour
     }
 
     /// <summary>지원 사격 동안 고스트를 현재 위치/포즈에 고정하거나 해제.</summary>
-    public void SetFrozen(bool frozen) => _frozen = frozen;
+    public void SetFrozen(bool frozen)
+    {
+        _frozen = frozen;
+        ApplyGhostVisibility();
+    }
+
+    /// <summary>
+    /// 고스트를 보일지 정한다. '준비됐는가'(<see cref="GhostReady"/>)와 '보이는가'는 따로다 —
+    /// 평소 표시를 꺼 둔 씬에서도 기록·위치 갱신은 계속되므로, 협공으로 고정되는 순간
+    /// 정확한 과거 자리에 바로 나타난다.
+    /// </summary>
+    private void ApplyGhostVisibility()
+    {
+        if (_ghost == null) return;
+        _ghost.SetActive(_shown && (showIdleGhost || _frozen));
+    }
 
     /// <summary>
     /// 지원 사격 동안 고스트 Animator를 켜서 조준 파지 자세를 취하게 한다(끄면 다시 본 복사 재생).

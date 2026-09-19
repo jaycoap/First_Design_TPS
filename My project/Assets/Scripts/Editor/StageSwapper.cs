@@ -297,13 +297,60 @@ public static class StageSwapper
 
     // ---------- 교체 ----------
 
-    public static void Swap(string fbxName)
+    /// <summary>새 맵을 어떤 크기로 맞출지.</summary>
+    public enum FitMode
     {
-        string path = $"{StageFolder}/{fbxName}.fbx";
-        var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        /// <summary>
+        /// 발판 반지름을 지금 아레나 반지름에 맞춘다(보스 아레나용). 돌진 거리 같은
+        /// 전투 밸런스가 아레나 크기에 묶여 있어서, 맵을 바꿔도 크기는 그대로여야 한다.
+        /// </summary>
+        ArenaRadius,
+
+        /// <summary>
+        /// <b>천장 높이를 사람 기준</b>으로 맞춘다(복도·방 같은 실내 맵용).
+        /// ArenaRadius로 맞추면 좁고 긴 복도는 "폭의 절반 = 아레나 반지름"이 돼 거인의 복도가 된다.
+        /// 파일 단위(cm/m)를 믿지 않고 실제 천장까지 재므로 어느 툴에서 만든 모델이든 같게 나온다.
+        /// </summary>
+        HumanScale,
+
+        /// <summary>
+        /// 모델의 1단위를 1m로 믿고 사람 키에 맞춘다(glTF용 — 스펙상 단위가 항상 미터다).
+        /// 단위를 믿을 수 있으면 천장을 재는 것보다 정확하다 — 천장 높이는 방마다 달라서
+        /// 높은 천장을 3m로 눌러 버리면 의자·책상까지 같이 줄어 사람이 앉을 수 없게 된다.
+        /// </summary>
+        Metric,
+    }
+
+    /// <summary>맵 파일 확장자 후보. glTF(.glb)는 glTFast 패키지가 있어야 임포트된다.</summary>
+    private static readonly string[] StageExtensions = { ".fbx", ".FBX", ".glb", ".gltf" };
+
+    /// <summary>이름으로 맵 파일 경로를 찾는다(확장자는 몰라도 된다). 없으면 null.</summary>
+    public static string FindStagePath(string stageName)
+    {
+        foreach (string ext in StageExtensions)
+        {
+            string p = $"{StageFolder}/{stageName}{ext}";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(p) != null) return p;
+        }
+        return null;
+    }
+
+    public static void Swap(string fbxName) => Swap(fbxName, FitMode.ArenaRadius, solidEverything: false);
+
+    /// <param name="solidEverything">
+    /// true면 이름과 상관없이 모든 메시에 콜라이더를 붙인다(연출용 이름만 뺀다).
+    /// 실내 방은 사실상 전부가 벽·바닥이고, 메시 이름도 제각각이라(예: 체코어 "podlaha" = 바닥)
+    /// 이름 목록으로는 바닥을 놓친다 — 바닥을 놓치면 플레이어가 떨어진다.
+    /// </param>
+    /// <param name="roomHeightMeters">HumanScale에서 천장까지의 높이를 몇 m로 볼지(사람 키 1.8m 기준).</param>
+    public static void Swap(string fbxName, FitMode fit, bool solidEverything, float roomHeightMeters = 3f)
+    {
+        string path = FindStagePath(fbxName);
+        var model = path != null ? AssetDatabase.LoadAssetAtPath<GameObject>(path) : null;
         if (model == null)
         {
-            Debug.LogError($"[Map] {path} 를 찾을 수 없습니다. 파일 이름을 확인하세요.");
+            Debug.LogError($"[Map] {StageFolder}/{fbxName}(.fbx/.glb) 를 찾을 수 없습니다. 파일 이름을 확인하세요. " +
+                           ".glb라면 glTFast 패키지가 설치돼 있어야 합니다.");
             return;
         }
 
@@ -330,7 +377,7 @@ public static class StageSwapper
 
             int cams = StripCameras(stage);
             int lights = DisableLights(stage);
-            var solids = AddColliders(stage);
+            var solids = AddColliders(stage, solidEverything);
             Physics.SyncTransforms();
 
             if (solids.Count == 0)
@@ -351,13 +398,31 @@ public static class StageSwapper
                 return;
             }
 
-            float scale = targetRadius / floor.min;
+            float scale;
+            string fitNote;
+            if (fit == FitMode.Metric)
+            {
+                scale = PlayerHeight() / 1.8f;
+                fitNote = $"모델 단위 = 1m 기준, 스케일 {scale:F4}(천장 {InteriorHeight(stage, floor.center, b):F2}m)";
+            }
+            else if (fit == FitMode.HumanScale)
+            {
+                float interior = InteriorHeight(stage, floor.center, b);
+                float target = PlayerHeight() * (roomHeightMeters / 1.8f);
+                scale = target / Mathf.Max(1e-5f, interior);
+                fitNote = $"천장 높이 {interior:F3} → {target:F3}(= 사람 키 기준 {roomHeightMeters:F1}m), 스케일 {scale:F4}";
+            }
+            else
+            {
+                scale = targetRadius / floor.min;
+                fitNote = $"발판 반지름 {floor.min:F2}~{floor.max:F2} → 스케일 {scale:F4} 로 기준 반지름 {targetRadius:F2} 에 맞춤";
+            }
+
             stage.transform.localScale = Vector3.one * scale;
             stage.transform.position = -scale * floor.center;   // 바닥 중심 → 원점, 바닥 → y 0
             Physics.SyncTransforms();
 
-            Debug.Log($"<color=lime>[Map] {oldName} → {fbxName} 교체 완료.</color> " +
-                      $"발판 반지름 {floor.min:F2}~{floor.max:F2} → 스케일 {scale:F4} 로 기준 반지름 {targetRadius:F2} 에 맞췄습니다. " +
+            Debug.Log($"<color=lime>[Map] {oldName} → {fbxName} 교체 완료.</color> {fitNote}. " +
                       $"콜라이더 {solids.Count}개 추가, 카메라 {cams}개 제거, 조명 {lights}개 꺼둠.");
 
             // --- 아레나 벽을 새 바닥에 맞춰 다시 만들기 ---
@@ -368,7 +433,9 @@ public static class StageSwapper
                                  "Tools/TPS/Change Map/아레나 벽을 지금 맵에 맞추기 를 따로 실행해 보세요.");
 
             // --- 우주 배경을 이미 쓰고 있으면 새 맵에도 다시 씌운다 ---
-            if (SpaceLookSetup.HasAssets)
+            // 보스 아레나 전용이다. 실내 맵에 돌리면 이름이 비슷한 소품(서버실에서 78개)을
+            // 부유 암석으로 오인해 재질을 바꾸고 공전시키며, 돔 모양 메시는 배경 돔으로 보고 숨긴다.
+            if (fit == FitMode.ArenaRadius && SpaceLookSetup.HasAssets)
             {
                 int painted = SpaceLookSetup.ApplyToStage(stage);
                 int moving = SpaceLookSetup.SetupMotion(stage);
@@ -495,16 +562,46 @@ public static class StageSwapper
         return n;
     }
 
-    /// <summary>발판·구조물 메시에만 MeshCollider를 붙인다.</summary>
-    private static List<Collider> AddColliders(GameObject stage)
+    /// <summary>
+    /// 바닥 중심에서 천장까지의 높이(현재 월드 단위). 위로 쏴서 이 맵의 콜라이더에 처음 닿는 곳.
+    /// 천장이 없는 맵이면 모델 바운즈의 윗면까지로 본다.
+    /// </summary>
+    private static float InteriorHeight(GameObject stage, Vector3 floorCenter, Bounds bounds)
+    {
+        float nudge = bounds.size.y * 0.01f;   // 바닥 면 자체에 맞지 않도록 살짝 띄워서 쏜다
+        Vector3 from = floorCenter + Vector3.up * nudge;
+        float best = float.MaxValue;
+
+        foreach (var h in Physics.RaycastAll(from, Vector3.up, bounds.size.y * 2f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (!h.collider.transform.IsChildOf(stage.transform)) continue;
+            best = Mathf.Min(best, h.distance + nudge);
+        }
+
+        if (best < float.MaxValue) return best;
+        return Mathf.Max(1e-4f, bounds.max.y - floorCenter.y);
+    }
+
+    /// <summary>
+    /// 발판·구조물 메시에만 MeshCollider를 붙인다. solidEverything이면 이름을 보지 않고 전부 붙인다.
+    ///
+    /// 실내 맵에서 연출용 이름 필터까지 끄는 이유: 그 목록은 우주 배경의 거대한 돔·행성을
+    /// 거르려고 만든 것인데, 조각이 짧아서(예: "rim") glTF의 "Primitive" 같은 흔한 메시 이름에
+    /// 걸린다 — 바닥이 연출용으로 오인되면 플레이어가 그대로 떨어진다.
+    /// 실내 방에는 거를 배경 껍데기가 없으니 필터가 줄 이득이 없다.
+    /// </summary>
+    private static List<Collider> AddColliders(GameObject stage, bool solidEverything = false)
     {
         var made = new List<Collider>();
         foreach (var mf in stage.GetComponentsInChildren<MeshFilter>(true))
         {
             if (mf.sharedMesh == null) continue;
             string n = mf.gameObject.name.ToLowerInvariant();
-            if (Matches(n, DecorNames)) continue;   // 연출용은 통과시켜야 한다
-            if (!Matches(n, SolidNames)) continue;
+            if (!solidEverything)
+            {
+                if (Matches(n, DecorNames)) continue;   // 연출용은 통과시켜야 한다
+                if (!Matches(n, SolidNames)) continue;
+            }
 
             var mc = mf.gameObject.GetComponent<MeshCollider>();
             if (mc == null) mc = mf.gameObject.AddComponent<MeshCollider>();
