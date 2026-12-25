@@ -3,12 +3,12 @@ using UnityEngine;
 
 /// <summary>
 /// 2장 엔딩. 디스트로이어의 잔향을 쓰러뜨린 뒤 관측 기록을 재생해, 디스트로이어가 여러 행성의 에테르를
-/// 한곳에 모으고 있다는 사실을 보여 주고 타이틀로 돌아간다. 보스가 달아난 뒤의 흐름은 1장과 같으므로
+/// 한곳에 모으고 있다는 사실을 보여 주고 최종장으로 넘어간다. 보스가 달아난 뒤의 흐름은 1장과 같으므로
 /// <see cref="BossController"/>가 부르는 자리에 이 컴포넌트를 대신 붙여 쓴다.
 /// </summary>
 public class EchoEndingCutscene : BossEndingCutscene
 {
-    [SerializeField] private string titleScene = "TitleScene";
+    [SerializeField] private string finalChapterScene = "Chapter3StoryScene";
 
     public override IEnumerator Run(Vector3 escapePoint)
     {
@@ -41,9 +41,9 @@ public class EchoEndingCutscene : BossEndingCutscene
                         "The greater the ether, the further back it can reach.\n...It's trying to go back.");
         CutsceneDialogue.Hide();
 
-        ScreenFader.FadeToScene(titleScene,
-            "남은 시간, 석 달.\n\n현재 플레이가 가능한 부분은 2장까지입니다.\n플레이 해주셔서 감사합니다.",
-            "Three months remain.\n\nThis build is playable up to Chapter 2.\nThank you for playing.",
-            4.5f, fadeOut: 1.8f, hold: 0.4f, fadeIn: 1.4f);
+        ScreenFader.FadeToScene(finalChapterScene,
+            "최종장\n\n원점",
+            "FINAL CHAPTER\n\nORIGIN",
+            3f, fadeOut: 1.8f, hold: 0.4f, fadeIn: 1.4f);
     }
 }

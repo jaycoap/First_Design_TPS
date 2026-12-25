@@ -60,6 +60,8 @@ public class HudUI : MonoBehaviour
     private Image _judgmentFill;
     private Image _judgmentBreakFill;
     private Text _judgmentBreakText;
+    private Text _judgmentTitle, _judgmentDesc;
+    private GameObject _judgmentBreakRoot;
     private bool _korean;
 
     private static Sprite _whiteSprite;
@@ -156,15 +158,25 @@ public class HudUI : MonoBehaviour
         if (showBoss) UpdateBar(_boss, boss.Health, boss.MaxHealth);
 
         // 분신 처형 경고: 남은 시간이 줄어드는 동안 진짜를 찾아 협공·사격을 퍼부어야 한다
-        bool showJudgment = showBoss && boss.JudgmentActive;
+        // 최종전의 '시간 되돌림'도 같은 자리에 같은 모양으로 알린다(막대 = 끊을 수 있는 남은 시간)
+        bool reversing = showBoss && boss.Reversing;
+        bool showJudgment = showBoss && (boss.JudgmentActive || reversing);
         if (_judgmentRoot != null && _judgmentRoot.activeSelf != showJudgment)
             _judgmentRoot.SetActive(showJudgment);
         if (showJudgment)
         {
+            _judgmentTitle.text = reversing ? (_korean ? "시간 되돌림" : Spaced("TIME REVERSAL"))
+                                            : (_korean ? "분신 처형" : Spaced("EXECUTION"));
+            _judgmentDesc.text = reversing
+                ? (_korean ? "회복이 끝나기 전에  T(크로노 브레이크)  로 흐름을 끊어라"
+                           : "Break the flow with  T (Chrono Break)  before it finishes healing")
+                : (_korean ? "충전 색이 다른 '진짜'에게  G(타임 어소리티) + 사격  을 퍼부어라"
+                           : "Pour fire into the one with a DIFFERENT charge color (G = co-attack)");
+            if (_judgmentBreakRoot.activeSelf == reversing) _judgmentBreakRoot.SetActive(!reversing);
             if (_judgmentFill != null)
             {
                 var scale = _judgmentFill.rectTransform.localScale;
-                scale.x = boss.JudgmentRemain01;
+                scale.x = reversing ? 1f - boss.Reversal01 : boss.JudgmentRemain01;
                 _judgmentFill.rectTransform.localScale = scale;
             }
             // 파훼 진행도: 진짜에게 명중시킨 횟수(협공 + 일반 사격)
@@ -999,7 +1011,7 @@ public class HudUI : MonoBehaviour
         AddCornerBrackets(plate.transform, new Color(1f, 0.55f, 0.15f, 0.95f), 24f, 3f);
 
         var title = MakeText(root.transform, "Title", 34, FontStyle.Bold, TextAnchor.UpperCenter);
-        title.text = _korean ? "분신 처형" : Spaced("EXECUTION");
+        _judgmentTitle = title;
         title.color = new Color(1f, 0.42f, 0.08f);
         var trt = title.rectTransform;
         trt.anchorMin = new Vector2(0f, 1f);
@@ -1009,9 +1021,7 @@ public class HudUI : MonoBehaviour
         trt.sizeDelta = new Vector2(0f, 40f);
 
         var desc = MakeText(root.transform, "Desc", 20, FontStyle.Bold, TextAnchor.UpperCenter);
-        desc.text = _korean
-            ? "충전 색이 다른 '진짜'에게  G(타임 어소리티) + 사격  을 퍼부어라"
-            : "Pour fire into the one with a DIFFERENT charge color (G = co-attack)";
+        _judgmentDesc = desc;
         desc.color = new Color(1f, 0.92f, 0.8f);
         var drt = desc.rectTransform;
         drt.anchorMin = new Vector2(0f, 1f);
@@ -1022,6 +1032,7 @@ public class HudUI : MonoBehaviour
 
         // 파훼 진행도 바(명중시킬수록 좌→우로 찬다) — 사격이 통하고 있음을 보여 준다
         var breakBg = MakeImage(root.transform, "BreakBg", new Color(0f, 0f, 0f, 0.55f));
+        _judgmentBreakRoot = breakBg.gameObject;
         var kbrt = breakBg.rectTransform;
         kbrt.anchorMin = kbrt.anchorMax = kbrt.pivot = new Vector2(0.5f, 0f);
         kbrt.anchoredPosition = new Vector2(0f, 20f);

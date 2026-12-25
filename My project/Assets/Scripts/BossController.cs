@@ -246,6 +246,12 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     [SerializeField] private float judgmentBreakDamage = 120f;
     [Tooltip("파훼 직후 무방비로 굳어 있는 시간(초)")]
     [SerializeField] private float judgmentStunTime = 1.4f;
+
+    [Header("시간 되돌림(최종전)")]
+    [Tooltip("체력이 다했을 때 스스로 시간을 되돌려 회복하는 비율. 0이면 쓰지 않고 곧바로 쓰러진다.\n플레이어가 크로노 브레이크(T)로 끊지 못하면 이 체력에서 전투가 이어진다.")]
+    [SerializeField, Range(0f, 1f)] private float reversalHealthRatio = 0f;
+    [Tooltip("되돌림이 끝나기까지 걸리는 시간(초) = 플레이어가 끊을 수 있는 시간")]
+    [SerializeField] private float reversalTime = 8.5f;
     [Tooltip("진짜 보스의 충전 색. 분신(보스 색)과 확실히 달라야 찾을 수 있다.")]
     [SerializeField] private Color judgmentRealColor = new Color(1f, 0.42f, 0.08f);
 
@@ -395,6 +401,10 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
 
     /// <summary>분신 처형 패턴 진행 중인가(HUD 경고 표시용).</summary>
     public bool JudgmentActive => _judgmentActive;
+    /// <summary>체력이 다해 자신의 시간을 되돌리는 중인가(최종전). 크로노 브레이크로 끊어야 쓰러진다.</summary>
+    public bool Reversing { get; private set; }
+    /// <summary>되돌림 진행도 0→1. 1이 되면 회복을 마치고 전투가 이어진다.</summary>
+    public float Reversal01 { get; private set; }
 
     /// <summary>일제 사격까지 남은 비율 1→0(HUD 카운트다운 바).</summary>
     public float JudgmentRemain01 => _judgmentActive && judgmentChargeTime > 0.01f
@@ -2293,7 +2303,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     /// </summary>
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal, BossHitbox part)
     {
-        if (_phase == Phase.Dead) return;
+        if (_phase == Phase.Dead || Reversing) return;
 
         // 되감기 재생 중(몸이 과거를 되짚는 동안)에는 피해도 패턴도 받지 않는다.
         // 여기서 깎은 체력은 되감기가 끝나며 과거 값으로 덮어써지고,
@@ -2323,7 +2333,12 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         // 약점(머리 등)에 맞으면 점멸을 길게 줘서 "잘 맞췄다"가 화면으로 드러나게 한다
         _flashUntil = Time.time + (part != null && part.IsWeakPoint ? 0.16f : 0.07f);
 
-        if (_health <= 0f) { Die(); return; }
+        if (_health <= 0f)
+        {
+            if (reversalHealthRatio > 0f) BeginReversal();
+            else Die();
+            return;
+        }
 
         // 체력 30% — 분신 처형 패턴(1회)
         TryStartJudgment();
@@ -2346,6 +2361,87 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         ResetAttackState();
         StartPattern(PatternKind.Judgment);
         return true;
+    }
+
+    private void BeginReversal()
+    {
+        StopAllCoroutines();
+        ResetAttackState();
+        CancelReplay();
+        StartCoroutine(ReversalRoutine());
+    }
+
+    /// <summary>
+    /// 최종전의 마지막 고비 — 디스트로이어가 자신의 시간을 되돌려 상처를 지운다. 그동안 피해는 통하지 않고,
+    /// 플레이어가 크로노 브레이크로 <b>흐름을 맞부딪쳐야</b> 끊긴다. 끊으면 쓰러지고, 놓치면 회복한 채 이어진다.
+    /// 이때만은 T를 반드시 쓸 수 있게 타임포스와 쿨다운을 채워 준다 — 자원이 없어 지는 일은 없다.
+    /// </summary>
+    private IEnumerator ReversalRoutine()
+    {
+        _busy = true;
+        Reversing = true;
+        Reversal01 = 0f;
+        if (_rewind != null) _rewind.enabled = false;   // 플레이어의 되감기에 함께 끌려가지 않는다
+
+        var shift = TimeShiftController.Instance;
+        shift?.ReadyRewind();
+        if (_targetStats != null && shift != null && _targetStats.TimeForce < shift.RewindCost)
+            _targetStats.AddTimeForce(shift.RewindCost - _targetStats.TimeForce);
+
+        if (animator != null && animator.runtimeAnimatorController != null) animator.Play("Idle", 0, 0f);
+        GameSfx.PlayAt(Sfx.BossRoar, BodyCenter(), pitch: 0.7f);
+        _roarAura?.Burst();
+        if (_cam != null) _cam.AddShake(0.8f, 0.6f);
+
+        float healed = maxHealth * reversalHealthRatio;
+        for (float t = 0f; t < reversalTime && !TimeShiftController.RewindActive;)
+        {
+            // 과거의 나를 아직 다시 기록하는 중이면 T를 쓸 수 없다 — 그동안은 끝까지 차오르지 않는다
+            t += Time.deltaTime;
+            if (shift != null && !shift.GhostReady) t = Mathf.Min(t, reversalTime * 0.4f);
+            Reversal01 = Mathf.Clamp01(t / reversalTime);
+            _health = healed * Reversal01;
+            float w = Mathf.Clamp01(t / 0.6f);
+            _rig.LeanSpine(introLeanAngle * w, w);
+            _roarAura?.SetPower(0.35f + 0.65f * Reversal01);
+            HoldStill();
+            yield return null;
+        }
+
+        bool broken = TimeShiftController.RewindActive;
+        if (broken)
+        {
+            // 두 시간의 흐름이 맞부딪쳐, 되돌리던 상처가 도로 벌어진다
+            GameSfx.PlayAt(Sfx.CritImpact, BodyCenter(), pitch: 0.6f);
+            _roarAura?.Burst();
+            float from = _health;
+            for (float t = 0f; TimeShiftController.RewindActive; t += Time.deltaTime)
+            {
+                _health = Mathf.Lerp(from, 0f, t / 1.5f);
+                _flashUntil = Time.time + 0.05f;
+                HoldStill();
+                yield return null;
+            }
+        }
+        _roarAura?.SetPower(0f);
+        _rig.LeanSpine(0f, 0f);
+        Reversing = false;
+        if (broken)
+        {
+            _health = 0f;
+            Die();
+            yield break;
+        }
+
+        _health = healed;
+        if (_rewind != null)
+        {
+            _rewind.ClearHistory();   // 되돌리기 전(체력 0 근처)으로 되감기지 않게
+            _rewind.enabled = true;
+        }
+        _roarAura?.Burst();
+        _patternHoldUntil = Time.time + 0.8f;
+        _busy = false;
     }
 
     /// <summary>

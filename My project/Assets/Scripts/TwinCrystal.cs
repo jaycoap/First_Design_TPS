@@ -7,6 +7,8 @@ using UnityEngine;
 ///
 /// 협공(G)의 쓰임을 가르치는 장치다. 과거의 나는 발동할 때 겨눈 대상을 계속 쏘므로, 하나를 과거의 나에게
 /// 맡기고 그동안 다른 하나를 직접 쳐야 한다. 막힌 공격도 타임포스는 쌓이므로 협공이 모자라 막히는 일은 없다.
+///
+/// 최종장의 여섯 봉인도 같은 규칙이다. 모양만 결정 대신 행성을 가둔 고치(ether_pod)로 바뀐다.
 /// </summary>
 public class TwinCrystal : MonoBehaviour, IDamageable
 {
@@ -19,6 +21,8 @@ public class TwinCrystal : MonoBehaviour, IDamageable
 
     private static readonly Color Ether = new Color(0.62f, 0.3f, 1f);
 
+    private Vector3 _shapeScale = Vector3.one;
+    private static Material _planetMaterial;
     private float _health = MaxHealth, _unit, _lastHit = -99f, _open = -99f, _brokenAt;
     private TwinCrystal _twin;
     private Transform _shape;
@@ -26,6 +30,8 @@ public class TwinCrystal : MonoBehaviour, IDamageable
     private Collider _collider;
     private LineRenderer _link;
     private MaterialPropertyBlock _mpb;
+    private Color _color = Ether;
+    private bool _pod;
 
     /// <summary>한쪽이 부서진 뒤 다른 쪽도 부숴야 하는 시간(초).</summary>
     public const float Window = 3f;
@@ -37,8 +43,15 @@ public class TwinCrystal : MonoBehaviour, IDamageable
     /// <summary>바닥 두 지점에 한 쌍을 세우고 첫 번째 것을 돌려준다.</summary>
     public static TwinCrystal SpawnPair(Vector3 a, Vector3 b, float unit)
     {
-        var first = Create(a, unit);
-        var second = Create(b, unit);
+        return Link(Create(a, unit, null), Create(b, unit, null));
+    }
+
+    /// <summary>행성을 가둔 봉인 한 쌍(최종장). 색은 각 행성의 색이다.</summary>
+    public static TwinCrystal SpawnPair(Vector3 a, Vector3 b, float unit, Color planetA, Color planetB)
+        => Link(Create(a, unit, planetA), Create(b, unit, planetB));
+
+    private static TwinCrystal Link(TwinCrystal first, TwinCrystal second)
+    {
         first._twin = second;
         second._twin = first;
         first.BuildLink();
@@ -51,19 +64,49 @@ public class TwinCrystal : MonoBehaviour, IDamageable
         Destroy(gameObject);
     }
 
-    private static TwinCrystal Create(Vector3 ground, float unit)
+    private static TwinCrystal Create(Vector3 ground, float unit, Color? planet)
     {
         var go = new GameObject("TwinCrystal");
         go.transform.position = ground;
         var c = go.AddComponent<TwinCrystal>();
-        c.Build(unit);
+        c._unit = unit;
+        c._mpb = new MaterialPropertyBlock();
+        if (planet.HasValue) c.BuildPod(planet.Value);
+        else c.BuildCrystal();
+        c.AddHitBox();
+        c.Pop();
         return c;
     }
 
-    private void Build(float unit)
+    /// <summary>고치는 그대로 두고 안의 행성만 빛나고 줄어든다.</summary>
+    private void BuildPod(Color planet)
     {
-        _unit = unit;
-        _mpb = new MaterialPropertyBlock();
+        _pod = true;
+        _color = planet;
+        var model = EnemyModel.Load("Chapter3/ether_pod", transform, _unit / 1.8f);
+        Vector3 look = Camera.main != null ? Camera.main.transform.position - transform.position : Vector3.back;
+        look.y = 0f;
+        if (look.sqrMagnitude > 1e-6f) transform.rotation = Quaternion.LookRotation(look);
+        _shape = model.Parts("planet_ball")[0];
+        if (_shape == null) _shape = new GameObject("MissingPlanet").transform;
+        _shape.SetParent(transform, true);
+        _shapeScale = _shape.localScale;
+        _renderers = _shape.GetComponentsInChildren<Renderer>();
+        foreach (var r in _renderers) r.sharedMaterial = PlanetMaterial();
+    }
+
+    private static Material PlanetMaterial()
+    {
+        if (_planetMaterial != null) return _planetMaterial;
+        _planetMaterial = new Material(Resources.Load<Material>("Chapter2/DroneCore"));
+        _planetMaterial.SetTexture("_BaseMap", null);
+        _planetMaterial.SetTexture("_EmissionMap", null);
+        return _planetMaterial;
+    }
+
+    private void BuildCrystal()
+    {
+        float unit = _unit;
         var glow = Resources.Load<Material>("Chapter2/DroneCore");
         var hull = Resources.Load<Material>("Chapter2/DroneHull");
 
@@ -98,12 +141,14 @@ public class TwinCrystal : MonoBehaviour, IDamageable
             DropCollider(s);
         }
         _renderers = _shape.GetComponentsInChildren<Renderer>();
+    }
 
+    private void AddHitBox()
+    {
         var box = gameObject.AddComponent<BoxCollider>();
-        box.center = Vector3.up * unit * 0.85f;
-        box.size = new Vector3(unit * 0.6f, unit * 1.3f, unit * 0.6f);
+        box.center = Vector3.up * _unit * (_pod ? 0.6f : 0.85f);
+        box.size = new Vector3(0.6f, _pod ? 1.05f : 1.3f, 0.6f) * _unit;
         _collider = box;
-        Pop();
     }
 
     private static void DropCollider(GameObject go)
@@ -121,7 +166,8 @@ public class TwinCrystal : MonoBehaviour, IDamageable
         _link.SetPosition(0, _shape.position);
         _link.SetPosition(1, _twin._shape.position);
         _link.startWidth = _link.endWidth = _unit * 0.05f;
-        _link.startColor = _link.endColor = Ether;
+        _link.startColor = _color;
+        _link.endColor = _twin._color;
         _link.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
@@ -147,15 +193,18 @@ public class TwinCrystal : MonoBehaviour, IDamageable
 
         // 약해질수록 흐려지고 작아진다. 맞는 순간에는 붉게, 막히면 푸르게 번쩍인다.
         float h = Health01;
-        _shape.localScale = Vector3.one * (Broken ? 0.25f : Mathf.Lerp(0.75f, 1f, h));
+        _shape.localScale = _shapeScale * (Broken ? 0.25f : Mathf.Lerp(0.75f, 1f, h));
         _shape.Rotate(0f, 25f * Time.deltaTime, 0f, Space.World);
         bool hit = Time.time - _lastHit < 0.07f && !Broken;
-        _mpb.SetColor("_EmissionColor", hit ? (Time.time - _open < 0.07f ? new Color(4f, 1.2f, 1f) : new Color(0.5f, 1.6f, 4f)) : Color.white * Mathf.Lerp(0.4f, 2.4f, h));
+        _mpb.SetColor("_EmissionColor", hit ? (Time.time - _open < 0.07f ? new Color(4f, 1.2f, 1f) : new Color(0.5f, 1.6f, 4f))
+                                        : _pod ? _color * Mathf.Lerp(0.15f, 1.3f, h) : Color.white * Mathf.Lerp(0.4f, 2.4f, h));
+        if (_pod) _mpb.SetColor("_BaseColor", _color * 0.6f);
         foreach (var r in _renderers) r.SetPropertyBlock(_mpb);
         if (_link != null)
         {
             float a = 0.35f + 0.25f * Mathf.Sin(Time.time * 4f);
-            _link.startColor = _link.endColor = new Color(Ether.r, Ether.g, Ether.b, a);
+            _link.startColor = new Color(_color.r, _color.g, _color.b, a);
+            _link.endColor = new Color(_twin._color.r, _twin._color.g, _twin._color.b, a);
         }
     }
 
@@ -179,6 +228,6 @@ public class TwinCrystal : MonoBehaviour, IDamageable
         => BossImpactFX.Spawn(new BossImpactSettings
         {
             mode = BossRadialMode.Ring, radius = _unit * 1.4f, duration = 0.45f, thickness = 0.1f, falloff = 2.4f,
-            coreColor = Color.Lerp(Ether, Color.white, 0.4f), edgeColor = Ether, intensity = 3f, flatOnGround = false,
+            coreColor = Color.Lerp(_color, Color.white, 0.4f), edgeColor = _color, intensity = 3f, flatOnGround = false,
         }, transform.position + Vector3.up * _unit * 0.85f);
 }

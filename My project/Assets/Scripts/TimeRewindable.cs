@@ -120,11 +120,17 @@ public class TimeRewindable : MonoBehaviour
                 rb.angularVelocity = Vector3.zero;
             }
         }
+        ClearHistory();
+        IsRewinding = false;
+    }
+
+    /// <summary>지금까지의 기록을 버린다 — 이 시점 이전으로는 되감기지 않는다.</summary>
+    public void ClearHistory()
+    {
         _head = -1;
         _count = 0;
         _nextSampleTime = Time.time;
         for (int i = 0; i < _buf.Length; i++) _buf[i].valid = false;
-        IsRewinding = false;
     }
 
     private void ApplyAt(float t, bool applyExtra)

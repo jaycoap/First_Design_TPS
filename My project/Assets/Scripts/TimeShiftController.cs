@@ -133,6 +133,15 @@ public class TimeShiftController : MonoBehaviour
     }
 
     private static TimeShiftController _instance;
+    public static TimeShiftController Instance => _instance;
+
+    /// <summary>시간역행을 바로 쓸 수 있게 한다 — 협공 중이면 멈추고 쿨다운을 비운다(최종전의 되돌림 끊기).</summary>
+    public void ReadyRewind()
+    {
+        StopSupport();
+        _nextRewindTime = Time.time;
+    }
+
 
     private PlayerTimeGhost _ghost;
     private PlayerController _pc;
