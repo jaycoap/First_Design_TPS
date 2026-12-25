@@ -24,14 +24,14 @@ public class EchoEndingCutscene : BossEndingCutscene
         yield return Arcana("관측 기록 복구가 끝났습니다. 재생합니다.",
                             "The observation records are restored. Playing them now.");
 
-        StorySlides.Show("ch2_absorb");
+        StorySlides.Show("Chapter2/ch2_absorb");
         yield return new WaitForSeconds(1f);
         yield return Say("", "", "기록 속의 그것은 행성을 부수고 있지 않았다.\n마시고 있었다.",
                          "In the recording, it wasn't destroying the planet.\nIt was drinking it.");
         yield return Arcana("흡수된 행성은 ALPHAZIA-1만이 아닙니다.\n기록에서 확인된 행성은 모두 여섯입니다.",
                             "ALPHAZIA-1 was not the only one.\nThe records show six planets in all.");
 
-        StorySlides.Show("ch2_nest");
+        StorySlides.Show("Chapter2/ch2_nest");
         yield return new WaitForSeconds(1f);
         yield return Me("여섯 행성의 에테르를 한곳에 모으고 있어…\n도대체 뭘 하려는 거지?",
                         "It's gathering the ether of six planets in one place...\nWhat is it trying to do?");

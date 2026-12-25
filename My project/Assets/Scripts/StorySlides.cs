@@ -4,12 +4,11 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 컷신용 전체 화면 그림. 대사창(HudUI) <b>뒤</b>에 깔리고, 그림이 바뀔 때는 서로 겹치며 넘어간다.
-/// 그림은 <c>Assets/Resources/Chapter2/</c>에서 이름으로 불러온다. 멈춘 그림처럼 보이지 않게 아주 천천히 다가간다.
+/// 그림은 <c>Assets/Resources/</c>에서 경로로 불러온다(예: "Chapter2/ch2_nest"). 멈춘 그림처럼 보이지 않게 아주 천천히 다가간다.
 /// 떠 있는 동안 전투 HUD는 숨는다(<see cref="Showing"/>).
 /// </summary>
 public class StorySlides : MonoBehaviour
 {
-    private const string Folder = "Chapter2/";
     private const float ZoomPerSecond = 0.004f, MaxZoom = 1.12f;
 
     private static StorySlides _instance;
@@ -18,11 +17,11 @@ public class StorySlides : MonoBehaviour
     private RawImage _current;
 
     /// <summary>그림을 띄운다(이미 떠 있으면 겹치며 바꾼다).</summary>
-    public static void Show(string imageName, float fade = 1f)
+    public static void Show(string path, float fade = 1f)
     {
-        var tex = Resources.Load<Texture2D>(Folder + imageName);
+        var tex = Resources.Load<Texture2D>(path);
         if (tex == null)
-            Debug.LogWarning($"[Slides] Resources/{Folder}{imageName} 그림을 찾지 못해 검은 화면으로 대신합니다.");
+            Debug.LogWarning($"[Slides] Resources/{path} 그림을 찾지 못해 검은 화면으로 대신합니다.");
 
         if (_instance == null) _instance = new GameObject("StorySlides").AddComponent<StorySlides>();
         _instance.StartCoroutine(_instance.Swap(tex, fade));
@@ -69,9 +68,10 @@ public class StorySlides : MonoBehaviour
         if (_current == null) return;
 
         // 화면 비율이 그림과 달라도 늘어나지 않게, 넘치는 쪽을 잘라 채운다
-        if (_current.texture != null && Screen.height > 0)
+        var area = ((RectTransform)transform).rect;
+        if (_current.texture != null && area.height > 0f)
         {
-            float screen = (float)Screen.width / Screen.height;
+            float screen = area.width / area.height;
             float image = (float)_current.texture.width / _current.texture.height;
             float w = Mathf.Min(1f, screen / image), h = Mathf.Min(1f, image / screen);
             _current.uvRect = new Rect((1f - w) * 0.5f, (1f - h) * 0.5f, w, h);

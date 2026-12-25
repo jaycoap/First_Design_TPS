@@ -36,7 +36,7 @@ public class StoryController : MonoBehaviour
     /// 대사가 진행 중이라 조작이 잠겨 있는가. BossController.CutsceneActive와 같은 자리에서
     /// OR로 묶여 쓰인다(PlayerController/PlayerShooter/ThirdPersonCamera/TimeShiftController).
     /// </summary>
-    public static bool StoryActive => (Active != null && Active._locked) || Chapter2Controller.Locked;
+    public static bool StoryActive => (Active != null && Active._locked) || ChapterController.Locked;
 
     [Tooltip("이 대사들이 끝나면 넘어갈 씬 이름 — 전투 튜토리얼 맵")]
     [SerializeField] private string nextScene = "TutorialScene";

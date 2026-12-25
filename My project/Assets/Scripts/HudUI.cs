@@ -139,7 +139,8 @@ public class HudUI : MonoBehaviour
         }
 
         // 스토리 씬에서는 대사창만 — 전투 HUD는 튜토리얼로 넘어가 새 씬의 HUD가 만들어질 때부터 보인다
-        bool combat = StoryController.Active == null && !StorySlides.Showing && !Chapter2Controller.Locked;
+        bool combat = StoryController.Active == null && !StorySlides.Showing && !ChapterController.Locked
+                      && !(BossController.CutsceneActive && CutsceneDialogue.Showing);   // 엔딩 대사창이 스탯 패널과 겹친다
         if (_combatRoot != null && _combatRoot.activeSelf != combat) _combatRoot.SetActive(combat);
 
         UpdateReloadBar();
@@ -304,7 +305,7 @@ public class HudUI : MonoBehaviour
         TimeShiftController.ResetGlobalState();
 
         // 보스전에서 죽어 다시 하는 거라면 도착 연출(이야기)은 건너뛰고 보스 출현부터
-        if (BossController.Active != null && Chapter2Controller.Active == null) BossArrivalCutscene.SkipOnRestart = true;
+        if (BossController.Active != null && ChapterController.Active == null) BossArrivalCutscene.SkipOnRestart = true;
 
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
@@ -413,7 +414,7 @@ public class HudUI : MonoBehaviour
         _reloadText.color = new Color(1f, 0.7f, 0.2f);
         var rlRt = _reloadText.rectTransform;
         rlRt.anchorMin = rlRt.anchorMax = rlRt.pivot = new Vector2(1f, 0f);
-        rlRt.anchoredPosition = new Vector2(-48f, 120f);
+        rlRt.anchoredPosition = new Vector2(-48f, 146f);   // 탄약 패널 테두리 위
         rlRt.sizeDelta = new Vector2(360f, 38f);
         _reloadText.enabled = false;
 
@@ -505,7 +506,7 @@ public class HudUI : MonoBehaviour
         _toast.color = new Color(1f, 0.75f, 0.3f);
         var trt = _toast.rectTransform;
         trt.anchorMin = trt.anchorMax = trt.pivot = Vector2.zero;
-        trt.anchoredPosition = new Vector2(PanelX, ChipY + ChipH + 12f);
+        trt.anchoredPosition = new Vector2(PanelX, ChipY + ChipH + 56f);   // 스탯 패널과 그 머리말(VITALS) 위
         trt.sizeDelta = new Vector2(600f, 32f);
         _toast.enabled = false;
     }
@@ -553,7 +554,7 @@ public class HudUI : MonoBehaviour
 
         // 이름은 배지 오른쪽부터, 상태 글자가 들어갈 자리(오른쪽 72px)까지만 쓴다.
         // 예전에는 이름 영역이 칸 끝까지 뻗어 있어 상태 글자와 겹쳐 읽을 수 없었다.
-        var name = MakeText(bg.transform, "Name", 16, FontStyle.Bold, TextAnchor.MiddleLeft);
+        var name = MakeText(bg.transform, "Name", _korean ? 16 : 14, FontStyle.Bold, TextAnchor.MiddleLeft);
         name.text = label;
         var nrt = name.rectTransform;
         nrt.anchorMin = Vector2.zero;
@@ -561,7 +562,7 @@ public class HudUI : MonoBehaviour
         nrt.offsetMin = new Vector2(46f, 0f);
         nrt.offsetMax = new Vector2(-74f, 0f);
 
-        state = MakeText(bg.transform, "State", 14, FontStyle.Bold, TextAnchor.MiddleRight);
+        state = MakeText(bg.transform, "State", _korean ? 14 : 12, FontStyle.Bold, TextAnchor.MiddleRight);
         state.color = Color.Lerp(accent, Color.white, 0.5f);
         var srt = state.rectTransform;
         srt.anchorMin = new Vector2(1f, 0f);
@@ -792,7 +793,7 @@ public class HudUI : MonoBehaviour
     {
         if (_tutorialRoot == null) return;
 
-        if (Chapter2Controller.Active != null) { UpdateChapter2(Chapter2Controller.Active); return; }
+        if (ChapterController.Active != null) { UpdateChapter(ChapterController.Active); return; }
 
         var tut = TutorialController.Active;
         bool show = tut != null;
@@ -815,8 +816,8 @@ public class HudUI : MonoBehaviour
             Mathf.MoveTowards(c.a, flash, 0.9f * Time.unscaledDeltaTime));
     }
 
-    /// <summary>2장 목표 — 튜토리얼과 같은 판에 그린다(둘이 같은 씬에 있을 일은 없다).</summary>
-    private void UpdateChapter2(Chapter2Controller ch)
+    /// <summary>2장·최종장의 목표 — 튜토리얼과 같은 판에 그린다(둘이 같은 씬에 있을 일은 없다).</summary>
+    private void UpdateChapter(ChapterController ch)
     {
         bool show = ch.ShowObjective;
         if (_tutorialRoot.activeSelf != show) _tutorialRoot.SetActive(show);
@@ -1115,7 +1116,7 @@ public class HudUI : MonoBehaviour
 
         // 이름표는 막대 위로 나가므로 껍데기(root)에 단다 — 몸통에 달면 마스크에 잘린다
         var label = MakeText(root.transform, "Label", 24, FontStyle.Bold, TextAnchor.LowerCenter);
-        label.text = Spaced(FindFirstObjectByType<Chapter2Controller>() != null ? "DESTROYER - ECHO" : "DESTROYER");   // 행성을 파괴한 존재 — 스토리상 이름(디스트로이어)
+        label.text = Spaced(FindFirstObjectByType<ChapterController>()?.BossName ?? "DESTROYER");   // 행성을 파괴한 존재 — 스토리상 이름(디스트로이어)
         label.color = new Color(1f, 0.9f, 1f);
         var labRt = label.rectTransform;
         labRt.anchorMin = new Vector2(0f, 1f);
