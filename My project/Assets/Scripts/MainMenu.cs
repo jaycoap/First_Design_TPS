@@ -662,7 +662,7 @@ public class MainMenu : MonoBehaviour
         HudUI.AddScanlines(panel.transform, 0.05f);
         var edge = HudUI.MakeAngled(panel.transform, "Edge", new Color(Accent.r, Accent.g, Accent.b, 0.55f), outline: true);
         HudUI.StretchFull(edge.rectTransform, 0f);
-        HudUI.AddCornerBrackets(panel.transform, new Color(Accent.r, Accent.g, Accent.b, 0.9f), 28f, 4f);
+        HudUI.AddCornerBrackets(panel.transform, new Color(Accent.r, Accent.g, Accent.b, 0.9f), 28f, HudUI.BracketInset);
 
         var title = MakeText(panel.transform, "Title", 30, FontStyle.Bold, TextAnchor.UpperLeft);
         title.text = HudUI.Spaced(titleText);

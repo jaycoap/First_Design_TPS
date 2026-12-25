@@ -403,14 +403,14 @@ public class HudUI : MonoBehaviour
         AddScanlines(ammoPanel.transform, 0.05f);
         var ammoEdge = MakeAngled(ammoPanel.transform, "Edge", new Color(0.4f, 0.72f, 1f, 0.45f), outline: true);
         StretchFull(ammoEdge.rectTransform, 0f);
-        AddCornerBrackets(ammoPanel.transform, new Color(0.5f, 0.85f, 1f, 0.85f), 20f, 3f);
+        AddCornerBrackets(ammoPanel.transform, new Color(0.5f, 0.85f, 1f, 0.85f), 14f, BracketInset);
 
         var ammoTag = MakeText(ammoPanel.transform, "Tag", 13, FontStyle.Bold, TextAnchor.UpperLeft);
         ammoTag.text = Spaced("AMMO");
         ammoTag.color = new Color(0.45f, 0.8f, 1f, 0.75f);
         var atRt = ammoTag.rectTransform;
         atRt.anchorMin = atRt.anchorMax = atRt.pivot = new Vector2(0f, 1f);
-        atRt.anchoredPosition = new Vector2(14f, -8f);
+        atRt.anchoredPosition = new Vector2(30f, -10f);
         atRt.sizeDelta = new Vector2(160f, 18f);
 
         // 우하단 탄약 표시
@@ -459,7 +459,7 @@ public class HudUI : MonoBehaviour
         var edge = MakeAngled(panel.transform, "Edge", new Color(0.35f, 0.7f, 1f, 0.5f), outline: true);
         StretchFull(edge.rectTransform, 0f);
 
-        AddCornerBrackets(panel.transform, new Color(0.5f, 0.85f, 1f, 0.9f), 22f, 3f);
+        AddCornerBrackets(panel.transform, new Color(0.5f, 0.85f, 1f, 0.9f), 14f, BracketInset);
 
         // 위쪽 액센트 선 + 좌측 태그. 패널에 '머리'가 생겨 정보가 아래로 흐르는 방향이 잡힌다.
         var line = MakeImage(panel.transform, "AccentLine", new Color(0.4f, 0.78f, 1f, 0.5f));
@@ -623,7 +623,7 @@ public class HudUI : MonoBehaviour
         PlaceCentered(plate.rectTransform, 10f, new Vector2(960f, 360f));
         var plateEdge = MakeAngled(plate.transform, "Edge", new Color(0.9f, 0.25f, 0.3f, 0.5f), outline: true);
         StretchFull(plateEdge.rectTransform, 0f);
-        AddCornerBrackets(plate.transform, new Color(1f, 0.35f, 0.4f, 0.9f), 34f, 4f);
+        AddCornerBrackets(plate.transform, new Color(1f, 0.35f, 0.4f, 0.9f), 34f, BracketInset);
 
         // 이야기상 죽음 = 아르카나가 관리자의 에테르 신호를 놓친 것. 재시작은 '시간을 되돌리는' 것으로 부른다.
         var title = MakeText(dim.transform, "Title", 86, FontStyle.Bold, TextAnchor.MiddleCenter);
@@ -735,7 +735,7 @@ public class HudUI : MonoBehaviour
         AddScanlines(root.transform, 0.05f);
         var edge = MakeAngled(root.transform, "Edge", new Color(accent.r, accent.g, accent.b, 0.5f), outline: true);
         StretchFull(edge.rectTransform, 0f);
-        AddCornerBrackets(root.transform, new Color(accent.r, accent.g, accent.b, 0.9f), 22f, 3f);
+        AddCornerBrackets(root.transform, new Color(accent.r, accent.g, accent.b, 0.9f), 22f, BracketInset);
 
         // 머리말: 장비 정비 표시 + 단계 번호
         var tag = MakeText(root.transform, "Tag", 13, FontStyle.Bold, TextAnchor.UpperLeft);
@@ -744,14 +744,14 @@ public class HudUI : MonoBehaviour
         tag.color = new Color(accent.r, accent.g, accent.b, 0.8f);
         var tagRt = tag.rectTransform;
         tagRt.anchorMin = tagRt.anchorMax = tagRt.pivot = new Vector2(0f, 1f);
-        tagRt.anchoredPosition = new Vector2(16f, -12f);
+        tagRt.anchoredPosition = new Vector2(32f, -12f);   // 귀퉁이 꺾쇠를 비켜 간다
         tagRt.sizeDelta = new Vector2(200f, 18f);
 
         _tutorialStep = MakeText(root.transform, "StepNo", 13, FontStyle.Bold, TextAnchor.UpperRight);
         _tutorialStep.color = new Color(accent.r, accent.g, accent.b, 0.8f);
         var snRt = _tutorialStep.rectTransform;
         snRt.anchorMin = snRt.anchorMax = snRt.pivot = new Vector2(1f, 1f);
-        snRt.anchoredPosition = new Vector2(-16f, -12f);
+        snRt.anchoredPosition = new Vector2(-32f, -12f);
         snRt.sizeDelta = new Vector2(120f, 18f);
 
         _tutorialTitle = MakeText(root.transform, "Title", 26, FontStyle.Bold, TextAnchor.UpperLeft);
@@ -781,7 +781,7 @@ public class HudUI : MonoBehaviour
         trRt.anchorMax = new Vector2(1f, 0f);
         trRt.pivot = new Vector2(0.5f, 0f);
         trRt.anchoredPosition = new Vector2(0f, 10f);
-        trRt.sizeDelta = new Vector2(-32f, 4f);
+        trRt.sizeDelta = new Vector2(-72f, 4f);
 
         _tutorialFill = MakeImage(track.transform, "Fill", accent);
         var tfRt = _tutorialFill.rectTransform;
@@ -864,7 +864,7 @@ public class HudUI : MonoBehaviour
         AddScanlines(root.transform, 0.05f);
         var edge = MakeAngled(root.transform, "Edge", new Color(accent.r, accent.g, accent.b, 0.5f), outline: true);
         StretchFull(edge.rectTransform, 0f);
-        AddCornerBrackets(root.transform, new Color(accent.r, accent.g, accent.b, 0.9f), 26f, 4f);
+        AddCornerBrackets(root.transform, new Color(accent.r, accent.g, accent.b, 0.9f), 26f, BracketInset);
 
         // 화자 이름표 — 왼쪽 위, 액센트 판 위에 어두운 글자(능력 슬롯의 키 배지와 같은 규칙)
         var speakerBg = MakeAngled(root.transform, "SpeakerBg", accent, cornerScale: 2.4f);
@@ -892,7 +892,7 @@ public class HudUI : MonoBehaviour
         _storyPrompt.color = new Color(accent.r, accent.g, accent.b, 0.85f);
         var spRt = _storyPrompt.rectTransform;
         spRt.anchorMin = spRt.anchorMax = spRt.pivot = new Vector2(1f, 0f);
-        spRt.anchoredPosition = new Vector2(-22f, 14f);
+        spRt.anchoredPosition = new Vector2(-38f, 14f);   // 귀퉁이 꺾쇠를 비켜 간다
         spRt.sizeDelta = new Vector2(320f, 20f);
 
         // 외계어 줄 — 글자 대신 세그먼트를 뒤섞은 기호(보스 눈빛과 같은 보라색). 평소엔 꺼져 있다.
@@ -914,7 +914,7 @@ public class HudUI : MonoBehaviour
         _storyCounter.color = new Color(accent.r, accent.g, accent.b, 0.6f);
         var scRt = _storyCounter.rectTransform;
         scRt.anchorMin = scRt.anchorMax = scRt.pivot = new Vector2(0f, 0f);
-        scRt.anchoredPosition = new Vector2(22f, 14f);
+        scRt.anchoredPosition = new Vector2(38f, 14f);
         scRt.sizeDelta = new Vector2(160f, 20f);
 
         _storyRoot.SetActive(false);
@@ -1008,7 +1008,7 @@ public class HudUI : MonoBehaviour
         StretchFull(plate.rectTransform, -8f);
         var plateEdge = MakeAngled(plate.transform, "Edge", new Color(1f, 0.45f, 0.1f, 0.55f), outline: true);
         StretchFull(plateEdge.rectTransform, 0f);
-        AddCornerBrackets(plate.transform, new Color(1f, 0.55f, 0.15f, 0.95f), 24f, 3f);
+        AddCornerBrackets(plate.transform, new Color(1f, 0.55f, 0.15f, 0.95f), 24f, BracketInset);
 
         var title = MakeText(root.transform, "Title", 34, FontStyle.Bold, TextAnchor.UpperCenter);
         _judgmentTitle = title;
@@ -1444,12 +1444,15 @@ public class HudUI : MonoBehaviour
         return img;
     }
 
+    /// <summary>깎인 모서리(AngCut) 안쪽에 꺾쇠가 온전히 들어가는 여백.</summary>
+    internal const float BracketInset = 9f;
+
     /// <summary>네 귀퉁이에 꺾쇠를 붙인다 — 조준 프레임 같은 인상을 준다.</summary>
     internal static void AddCornerBrackets(Transform parent, Color color, float size, float inset = 0f)
     {
         // 0=좌하 1=우하 2=우상 3=좌상.
-        // 회전이 아니라 <b>스케일 뒤집기</b>로 방향을 맞춘다 — 앵커를 귀퉁이에 두고 회전시키면
-        // 사각형이 판 밖으로 돌아 나가 버린다. 뒤집기는 자리를 그대로 두고 모양만 거울처럼 바꾼다.
+        // 회전이 아니라 <b>스케일 뒤집기</b>로 방향을 맞춘다. 피벗은 반드시 꺾쇠의 <b>한가운데</b>여야 한다 —
+        // 귀퉁이에 두면 뒤집을 때 사각형이 그 점을 축으로 넘어가 판 바깥에 그려진다.
         var corners = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
         for (int i = 0; i < 4; i++)
         {
@@ -1458,9 +1461,10 @@ public class HudUI : MonoBehaviour
 
             var a = corners[i];
             var rt = img.rectTransform;
-            rt.anchorMin = rt.anchorMax = rt.pivot = a;      // 피벗이 귀퉁이 → 사각형이 안쪽으로 뻗는다
-            rt.anchoredPosition = new Vector2((a.x < 0.5f ? 1f : -1f) * inset,
-                                              (a.y < 0.5f ? 1f : -1f) * inset);
+            rt.anchorMin = rt.anchorMax = a;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            float off = inset + size * 0.5f;
+            rt.anchoredPosition = new Vector2(a.x < 0.5f ? off : -off, a.y < 0.5f ? off : -off);
             rt.sizeDelta = new Vector2(size, size);
             rt.localScale = new Vector3(a.x < 0.5f ? 1f : -1f, a.y < 0.5f ? 1f : -1f, 1f);
         }
