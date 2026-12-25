@@ -287,7 +287,7 @@ public class PlayerShooter : MonoBehaviour
 
     private void Update()
     {
-        if (Mouse.current == null || aimCamera == null) return;
+        if (Mouse.current == null || aimCamera == null || PauseMenu.IsPaused) return;
 
         // 구르기 모션이 완전히 끝날 때까지 발사 금지(다이브 중 사격 방지).
         // IsRolling은 롤에서 빠져나오는 블렌드가 끝날 때까지 true를 유지한다.

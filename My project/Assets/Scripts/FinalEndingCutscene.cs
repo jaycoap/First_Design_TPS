@@ -40,6 +40,7 @@ public class FinalEndingCutscene : BossEndingCutscene
         yield return Me("석 달이라. 이번엔 기다릴 만하네.\n…관리 일지, 이어서 쓰자. 아르카나.",
                         "Three months. This time, that's worth the wait.\n...Let's pick up the log where we left off, Arcana.");
         CutsceneDialogue.Hide();
+        SaveGame.MarkCleared();
 
         ScreenFader.FadeToScene(titleScene,
             "CHRONO BREAK\n\n플레이해 주셔서 감사합니다.",

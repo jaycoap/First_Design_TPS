@@ -51,7 +51,7 @@ public static class CutsceneDialogue
         for (float t = 0f; t < autoAdvance; t += Time.deltaTime)
         {
             perFrame?.Invoke();
-            if (t > guard)
+            if (t > guard && !PauseMenu.IsPaused)
             {
                 var kb = Keyboard.current;
                 var mouse = Mouse.current;

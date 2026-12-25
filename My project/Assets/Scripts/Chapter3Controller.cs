@@ -34,6 +34,13 @@ public class Chapter3Controller : ChapterController
         _arrived = false;
     }
 
+    /// <summary>저장된 단계부터 이어 가게 한다(<see cref="SaveGame.Load"/>).</summary>
+    public static void Restore(int step)
+    {
+        _checkpoint = (Step)step;
+        _arrived = step > 0;
+    }
+
     private Step _step;
 
     public override int StepNumber => (int)_step + 1;
@@ -48,6 +55,7 @@ public class Chapter3Controller : ChapterController
 
         if (!_arrived)
         {
+            SaveGame.Reached(0);
             yield return new WaitForSeconds(1.5f);
             yield return Me("벽이… 숨을 쉬는 것 같아.",
                             "The walls... it's like they're breathing.");
@@ -59,6 +67,7 @@ public class Chapter3Controller : ChapterController
         for (_step = _checkpoint; ; _step++)
         {
             _checkpoint = _step;
+            SaveGame.Reached((int)_step);
             Progress01 = 0f;
             switch (_step)
             {

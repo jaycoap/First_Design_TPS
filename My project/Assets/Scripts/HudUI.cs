@@ -302,7 +302,7 @@ public class HudUI : MonoBehaviour
         }
 
         // R — 재시작. 연타로 두 번 로드되지 않게 한 번만 받는다.
-        if (!_restarting && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
+        if (!_restarting && !PauseMenu.IsPaused && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)
         {
             _restarting = true;
             Restart();

@@ -5,7 +5,7 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 /// <summary>
-/// 타이틀 화면(게임 진입 씬). 게임 시작 / 설정 / 제작자 / 종료.
+/// 타이틀 화면(게임 진입 씬). 이어하기 / 새 게임 / 불러오기 / 설정 / 제작자 / 종료.
 ///
 /// HUD와 마찬가지로 에셋 없이 코드로 화면을 짜고, 같은 SF 부품(모서리 깎은 판·꺾쇠·주사선)을
 /// 쓴다(<see cref="HudUI"/>의 부품을 그대로 빌려 쓴다 — 화면마다 모양이 달라지지 않게).
@@ -135,7 +135,10 @@ public class MainMenu : MonoBehaviour
     private Image _flash;
     private float _startTime, _spin0;
     private static readonly int SpinId = Shader.PropertyToID("_Spin");
-    private GameObject _settingsPanel, _creditsPanel;
+    private GameObject _settingsPanel, _creditsPanel, _loadPanel;
+    private Text _startLabel;
+    private bool _hasAuto;
+    private float _confirmUntil = -1f;   // 이 시각까지 한 번 더 눌러야 새로 시작한다
 
     private class TitleLine
     {
@@ -182,7 +185,7 @@ public class MainMenu : MonoBehaviour
     }
 
     /// <summary>버튼을 누르려면 EventSystem이 있어야 한다. 새 입력 시스템용 모듈로 만든다.</summary>
-    private static void EnsureEventSystem()
+    internal static void EnsureEventSystem()
     {
         if (FindFirstObjectByType<EventSystem>() != null) return;
         new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
@@ -192,6 +195,12 @@ public class MainMenu : MonoBehaviour
     {
         AnimateBackdrop();
         AnimateTitle();
+        if (_confirmUntil > 0f && Time.unscaledTime > _confirmUntil)
+        {
+            _confirmUntil = -1f;
+            _startLabel.text = StartText;
+            _startLabel.color = Color.white;
+        }
 
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) CloseSubPanels();
     }
@@ -230,9 +239,20 @@ public class MainMenu : MonoBehaviour
 
     // ---------- 버튼 동작 ----------
 
+    private string StartText => _hasAuto ? (_korean ? "새 게임" : "NEW GAME") : (_korean ? "게임 시작" : "START");
+
     private void StartGame()
     {
+        // 새로 시작하면 자동 저장이 덮인다 — 이어 할 기록이 있으면 한 번 더 묻는다
+        if (_hasAuto && Time.unscaledTime > _confirmUntil)
+        {
+            _confirmUntil = Time.unscaledTime + 4f;
+            _startLabel.text = _korean ? "한 번 더 누르면 새로 시작" : "CLICK AGAIN TO RESTART";
+            _startLabel.color = new Color(1f, 0.75f, 0.35f);
+            return;
+        }
         GameSettings.Save();
+        SaveGame.BeginNew();
         ScreenFader.FadeToScene(firstScene);
     }
 
@@ -256,6 +276,7 @@ public class MainMenu : MonoBehaviour
     {
         if (_settingsPanel != null) _settingsPanel.SetActive(false);
         if (_creditsPanel != null) _creditsPanel.SetActive(false);
+        if (_loadPanel != null) _loadPanel.SetActive(false);
         GameSettings.Save();
     }
 
@@ -287,12 +308,19 @@ public class MainMenu : MonoBehaviour
         BuildTitle(root);
 
         // 메뉴 버튼
+        var auto = SaveGame.Read(SaveGame.Auto);
+        _hasAuto = auto != null && !auto.cleared;   // 엔딩까지 본 기록은 이어 할 것이 없다
+        bool hasAny = SaveGame.HasAny();
         float y = 470f;
-        MakeButton(root, _korean ? "게임 시작" : "START", y, StartGame); y -= 86f;
-        MakeButton(root, _korean ? "설정" : "SETTINGS", y, () => ShowPanel(_settingsPanel)); y -= 86f;
-        MakeButton(root, _korean ? "제작자" : "CREDITS", y, () => ShowPanel(_creditsPanel)); y -= 86f;
+        const float Step = 78f;
+        if (_hasAuto) { MakeButton(root, _korean ? "이어하기" : "CONTINUE", y, () => SaveGame.Load(SaveGame.Read(SaveGame.Auto))); y -= Step; }
+        _startLabel = MakeButton(root, StartText, y, StartGame); y -= Step;
+        if (hasAny) { MakeButton(root, _korean ? "불러오기" : "LOAD", y, () => ShowPanel(_loadPanel)); y -= Step; }
+        MakeButton(root, _korean ? "설정" : "SETTINGS", y, () => ShowPanel(_settingsPanel)); y -= Step;
+        MakeButton(root, _korean ? "제작자" : "CREDITS", y, () => ShowPanel(_creditsPanel)); y -= Step;
         MakeButton(root, _korean ? "종료" : "QUIT", y, QuitGame);
 
+        _loadPanel = BuildLoad(root);
         _settingsPanel = BuildSettings(root);
         _creditsPanel = BuildCredits(root);
     }
@@ -531,38 +559,25 @@ public class MainMenu : MonoBehaviour
             _statusLight.color = new Color(TitleCyan.r, TitleCyan.g, TitleCyan.b, Mathf.Sin(t * 4f) > -0.2f ? 1f : 0.15f);
     }
 
-    private void MakeButton(Transform parent, string label, float y, UnityEngine.Events.UnityAction onClick)
+    private Text MakeButton(Transform parent, string label, float y, UnityEngine.Events.UnityAction onClick)
     {
-        // 판 색은 흰색으로 두고 실제 색은 버튼 색 설정에 넣는다 — 버튼은 판 색에 '곱해서' 물들이므로
-        // 판이 어두우면 마우스를 올려도 밝아질 수가 없다.
-        var img = HudUI.MakeAngled(parent, "Button_" + label, Color.white, cornerScale: 1.6f);
-        img.raycastTarget = true;   // HUD 부품은 기본으로 클릭을 막아 두므로 버튼만 다시 켠다
-        Place(img.rectTransform, new Vector2(146f, y), new Vector2(420f, 64f));
+        var button = MenuParts.MakeButton(parent, label, _font, onClick, out var text);
+        Place((RectTransform)button.transform, new Vector2(146f, y), new Vector2(420f, 64f));
+        return text;
+    }
 
-        var edge = HudUI.MakeAngled(img.transform, "Edge", new Color(Accent.r, Accent.g, Accent.b, 0.55f),
-                                    outline: true, cornerScale: 1.6f);
-        HudUI.StretchFull(edge.rectTransform, 0f);
-
-        var text = MakeText(img.transform, "Label", 28, FontStyle.Bold, TextAnchor.MiddleLeft);
-        text.text = label;
-        text.color = Color.white;
-        var trt = text.rectTransform;
-        trt.anchorMin = Vector2.zero;
-        trt.anchorMax = Vector2.one;
-        trt.offsetMin = new Vector2(28f, 0f);
-        trt.offsetMax = new Vector2(-20f, 0f);
-
-        var button = img.gameObject.AddComponent<Button>();
-        button.targetGraphic = img;
-        var colors = button.colors;
-        colors.normalColor = new Color(0.03f, 0.06f, 0.1f, 0.8f);
-        colors.highlightedColor = new Color(0.1f, 0.32f, 0.48f, 0.95f);   // 마우스를 올리면 푸르게 밝아진다
-        colors.pressedColor = new Color(0.2f, 0.5f, 0.7f, 1f);
-        colors.selectedColor = colors.normalColor;
-        colors.colorMultiplier = 1f;
-        colors.fadeDuration = 0.08f;
-        button.colors = colors;
-        button.onClick.AddListener(onClick);
+    private GameObject BuildLoad(Transform parent)
+    {
+        var panel = MakePanel(parent, "Load", _korean ? "불러오기" : "LOAD", new Vector2(860f, 600f));
+        var list = new GameObject("List", typeof(RectTransform)).GetComponent<RectTransform>();
+        list.SetParent(panel.transform, false);
+        list.anchorMin = Vector2.zero;
+        list.anchorMax = Vector2.one;
+        list.offsetMin = new Vector2(40f, 90f);
+        list.offsetMax = new Vector2(-40f, -100f);
+        MenuParts.FillSlots(list, _font, _korean, false, slot => SaveGame.Load(SaveGame.Read(slot)));
+        panel.SetActive(false);
+        return panel;
     }
 
     private GameObject BuildSettings(Transform parent)

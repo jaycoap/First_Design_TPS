@@ -209,7 +209,7 @@ public class ThirdPersonCamera : MonoBehaviour
 
     private void Update()
     {
-        if (Mouse.current == null) return;
+        if (Mouse.current == null || PauseMenu.IsPaused) return;
         if (BossController.CutsceneActive || StoryController.StoryActive) return; // 컷신·스토리 중엔 시점 조작을 막는다
 
         Vector2 delta = Mouse.current.delta.ReadValue() * (mouseSensitivity * GameSettings.MouseSensitivity);

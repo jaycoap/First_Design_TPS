@@ -174,7 +174,6 @@ public class TimeShiftController : MonoBehaviour
 
     private void Awake()
     {
-        _instance = this;
         _ghost = GetComponent<PlayerTimeGhost>();
         _pc = GetComponent<PlayerController>();
         _stats = GetComponent<PlayerStats>();
@@ -198,6 +197,10 @@ public class TimeShiftController : MonoBehaviour
         _ghostImpactFx = GunFx.BuildImpact(_fxScale, ghostLaserColor);
         LocalizeMessages();
     }
+
+    // Awake가 아니라 Start에서 등록한다 — 고스트를 만들 때(PlayerTimeGhost.CreateGhost) 복제본의 Awake도 불려서,
+    // Awake에 두면 곧 지워질 복제본이 자리를 차지했다가 Instance가 빈 채로 남는다. 복제본은 Start 전에 지워진다.
+    private void Start() => _instance = this;
 
     private void OnDestroy()
     {
@@ -244,7 +247,7 @@ public class TimeShiftController : MonoBehaviour
         }
 
         // 컷신 중·스토리 대사 중·사망 후에는 시간 능력도 잠근다(사망 후 R은 재시작 전용)
-        if (Keyboard.current == null || BossController.CutsceneActive || StoryController.StoryActive) return;
+        if (Keyboard.current == null || PauseMenu.IsPaused || BossController.CutsceneActive || StoryController.StoryActive) return;
         if (_stats != null && _stats.IsDead) return;
 
         // 협공(G): 사격 중에도 끊김 없이 즉시 발동

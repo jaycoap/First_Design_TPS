@@ -1186,6 +1186,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         bool retry = BossArrivalCutscene.ConsumeSkip();
         if (arrival != null && arrival.Enabled && !retry)
             yield return arrival.Run(transform);
+        if (arrival != null && arrival.Enabled) SaveGame.Reached(1);   // 다음에 불러오면 도착 연출은 건너뛴다
 
         // 보스는 플레이어를 바라본 채 나타나고, 플레이어는 돌아서서 보스를 바라본다
         if (_targetT != null)

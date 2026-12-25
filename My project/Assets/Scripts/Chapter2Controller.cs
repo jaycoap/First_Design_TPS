@@ -25,6 +25,13 @@ public class Chapter2Controller : ChapterController
         _arrived = false;
     }
 
+    /// <summary>저장된 단계부터 이어 가게 한다(<see cref="SaveGame.Load"/>).</summary>
+    public static void Restore(int step)
+    {
+        _checkpoint = (Step)step;
+        _arrived = step > 0;
+    }
+
     private Step _step;
     private Renderer _relayScreen;
 
@@ -37,10 +44,12 @@ public class Chapter2Controller : ChapterController
     {
         FindActors();
         BuildRelay();
+        if (_checkpoint > Step.Crystals) _relayScreen.enabled = true;   // 이미 되살린 중계기
         bool retryEcho = _checkpoint == Step.Echo;   // 잔향에게 죽고 다시 왔다면 등장 대사는 되풀이하지 않는다
 
         if (!_arrived)
         {
+            SaveGame.Reached(0);
             yield return new WaitForSeconds(1.5f);
             yield return Me("중력도 전력도 살아 있어. 폐쇄된 기지치고는 멀쩡하네.",
                             "Gravity and power are both on. Pretty lively for a dead station.");
@@ -54,6 +63,7 @@ public class Chapter2Controller : ChapterController
         for (_step = _checkpoint; ; _step++)
         {
             _checkpoint = _step;
+            SaveGame.Reached((int)_step);
             Progress01 = 0f;
             switch (_step)
             {

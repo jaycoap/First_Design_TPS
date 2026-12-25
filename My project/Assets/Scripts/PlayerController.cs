@@ -215,7 +215,7 @@ public class PlayerController : MonoBehaviour
 
     private void Update()
     {
-        if (Keyboard.current == null) return;
+        if (Keyboard.current == null || PauseMenu.IsPaused) return;
 
         // 컷신 중(카메라가 보스를 비추는 동안), 스토리 대사 중, 사망 후에는 조작을 잠근다.
         // 중력은 계속 적용해 공중에 뜬 채로 멈추지 않게 한다.

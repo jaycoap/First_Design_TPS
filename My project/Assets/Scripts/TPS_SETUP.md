@@ -980,7 +980,7 @@ PlayerPrefs에 저장돼 다음 실행에도 유지되고, 게임 시작 때(타
 ## 빌드 정보 (이름·버전·아이콘)
 
 `Scripts/Editor/BuildInfoSetup.cs`의 상수에서 정한다 — 제품 이름 **Chrono Break**, 회사 **Jaycoap**,
-버전 **1.1.7**, 아이콘 `Assets/Icon/ChronoBreak_Icon.png` — 픽셀 단위로 빛을 계산해 그린 사실풍 그림:
+버전 **1.2.0**, 아이콘 `Assets/Icon/ChronoBreak_Icon.png` — 픽셀 단위로 빛을 계산해 그린 사실풍 그림:
 두 쪽으로 갈라진 푸른 폭풍 행성(ALPHAZIA-1)과
 그 틈에서 빛나는 에테르 핵(단면은 지각 → 마그마 → 핵 층), 갈라진 곳 주변의 용암 균열, 음영 입힌 파편,
 성운·별 배경과 블룸, 바깥의 가는 홀로그램 되감기 링(관리자의 시간 되돌리기).
@@ -990,3 +990,19 @@ PlayerPrefs에 저장돼 다음 실행에도 유지되고, 게임 시작 때(타
 **Tools/TPS/빌드 정보 적용 (이름·버전·아이콘)** 으로 다시 맞춘다(PlayerSettings API로 적용 —
 에디터가 열려 있을 때 ProjectSettings.asset을 밖에서 고치면 에디터가 덮어쓸 수 있어서).
 회사·제품 이름이 바뀌면 PlayerPrefs(음량·감도 등) 저장 위치가 바뀌어 설정이 한 번 초기화된다.
+
+## 저장 / 불러오기
+
+`SaveGame.cs`가 **씬 + 도달한 단계 + 플레이 시간**을 JSON으로 남긴다. 죽었을 때 다시 시작하는 지점과 같은 단위라,
+불러오면 그 단계의 처음부터 이어 간다(체력·적의 위치까지 되살리지는 않는다).
+
+- **자동 저장**: 씬에 들어가거나 다음 단계에 도달할 때마다. 타이틀의 **이어하기**가 읽는다. 최종 엔딩을 보면 이어하기는 사라진다.
+- **수동 저장 3칸**: 전투 씬에서 **ESC → 일시정지 메뉴**(`PauseMenu.cs`, 씬에 놓지 않아도 스스로 생긴다).
+- 위치: `%USERPROFILE%/AppData/LocalLow/Jaycoap/Chrono Break/Saves` (에디터는 `Saves_Editor`로 따로 쓴다).
+- 씬이나 단계를 추가하면 `SaveGame.Stages`에 한 줄 넣고, 새 장은 단계가 바뀔 때 `SaveGame.Reached(단계)`를 부른다.
+- 일시정지는 `timeScale = 0`이다. 새로 입력을 읽는 코드를 만들면 `PauseMenu.IsPaused`를 함께 확인한다.
+
+## 배포용 빌드
+
+**Tools/TPS/Windows 빌드 만들기** (`Editor/GameBuild.cs`) → `My project/Builds/ChronoBreak_v버전/Chrono Break.exe`.
+폴더째로 옮겨야 실행된다. `Builds/`는 git에 올라가지 않는다.
