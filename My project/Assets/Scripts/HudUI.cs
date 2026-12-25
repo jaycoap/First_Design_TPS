@@ -42,7 +42,7 @@ public class HudUI : MonoBehaviour
 
     // 튜토리얼 안내판
     private GameObject _tutorialRoot;
-    private Text _tutorialStep, _tutorialTitle, _tutorialBody;
+    private Text _tutorialStep, _tutorialTitle, _tutorialBody, _tutorialTag;
     private Image _tutorialFill, _tutorialCheck;
 
     // 전투용 HUD 전체(스탯·능력·탄약·재장전) — 스토리 중에는 숨긴다
@@ -139,7 +139,7 @@ public class HudUI : MonoBehaviour
         }
 
         // 스토리 씬에서는 대사창만 — 전투 HUD는 튜토리얼로 넘어가 새 씬의 HUD가 만들어질 때부터 보인다
-        bool combat = StoryController.Active == null;
+        bool combat = StoryController.Active == null && !StorySlides.Showing && !Chapter2Controller.Locked;
         if (_combatRoot != null && _combatRoot.activeSelf != combat) _combatRoot.SetActive(combat);
 
         UpdateReloadBar();
@@ -304,7 +304,7 @@ public class HudUI : MonoBehaviour
         TimeShiftController.ResetGlobalState();
 
         // 보스전에서 죽어 다시 하는 거라면 도착 연출(이야기)은 건너뛰고 보스 출현부터
-        if (BossController.Active != null) BossArrivalCutscene.SkipOnRestart = true;
+        if (BossController.Active != null && Chapter2Controller.Active == null) BossArrivalCutscene.SkipOnRestart = true;
 
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
@@ -726,6 +726,7 @@ public class HudUI : MonoBehaviour
 
         // 머리말: 장비 정비 표시 + 단계 번호
         var tag = MakeText(root.transform, "Tag", 13, FontStyle.Bold, TextAnchor.UpperLeft);
+        _tutorialTag = tag;
         tag.text = Spaced(_korean ? "장비 정비" : "MAINTENANCE");
         tag.color = new Color(accent.r, accent.g, accent.b, 0.8f);
         var tagRt = tag.rectTransform;
@@ -791,6 +792,8 @@ public class HudUI : MonoBehaviour
     {
         if (_tutorialRoot == null) return;
 
+        if (Chapter2Controller.Active != null) { UpdateChapter2(Chapter2Controller.Active); return; }
+
         var tut = TutorialController.Active;
         bool show = tut != null;
         if (_tutorialRoot.activeSelf != show) _tutorialRoot.SetActive(show);
@@ -810,6 +813,21 @@ public class HudUI : MonoBehaviour
         var c = _tutorialCheck.color;
         _tutorialCheck.color = new Color(c.r, c.g, c.b,
             Mathf.MoveTowards(c.a, flash, 0.9f * Time.unscaledDeltaTime));
+    }
+
+    /// <summary>2장 목표 — 튜토리얼과 같은 판에 그린다(둘이 같은 씬에 있을 일은 없다).</summary>
+    private void UpdateChapter2(Chapter2Controller ch)
+    {
+        bool show = ch.ShowObjective;
+        if (_tutorialRoot.activeSelf != show) _tutorialRoot.SetActive(show);
+        if (!show) return;
+
+        ch.GetStepText(_korean, out string title, out string body);
+        _tutorialTag.text = Spaced(_korean ? "추적 임무" : "PURSUIT");
+        _tutorialTitle.text = title;
+        _tutorialBody.text = body;
+        _tutorialStep.text = $"{ch.StepNumber} / {ch.StepTotal}";
+        _tutorialFill.fillAmount = ch.Progress01;
     }
 
     /// <summary>
@@ -1097,7 +1115,7 @@ public class HudUI : MonoBehaviour
 
         // 이름표는 막대 위로 나가므로 껍데기(root)에 단다 — 몸통에 달면 마스크에 잘린다
         var label = MakeText(root.transform, "Label", 24, FontStyle.Bold, TextAnchor.LowerCenter);
-        label.text = Spaced("DESTROYER");   // 행성을 파괴한 존재 — 스토리상 이름(디스트로이어)
+        label.text = Spaced(FindFirstObjectByType<Chapter2Controller>() != null ? "DESTROYER - ECHO" : "DESTROYER");   // 행성을 파괴한 존재 — 스토리상 이름(디스트로이어)
         label.color = new Color(1f, 0.9f, 1f);
         var labRt = label.rectTransform;
         labRt.anchorMin = new Vector2(0f, 1f);

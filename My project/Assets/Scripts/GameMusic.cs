@@ -11,6 +11,7 @@ using UnityEngine.SceneManagement;
 ///  보스전                  → Time-Warp Assault — 도착 연출·등장 컷신 동안은 조용하다가 포효와 함께 시작
 ///  보스 체력 30% 이하       → Everything at Once (한 번 넘어가면 그 전투가 끝날 때까지 유지)
 ///  보스 격파               → 서서히 잦아든다
+///  2장(도입·중계 기지)      → Echoes of the Void — 잔향 보스와 싸우는 동안은 보스전 곡
 ///
 /// 음원은 전부 Suno AI로 만들었고 <c>Assets/Resources/Sounds/</c>에서 이름으로 불러온다.
 /// 시간역행 재생 중에는 음정을 늘어뜨려 시간이 되감기는 감각에 붙인다.
@@ -19,7 +20,7 @@ using UnityEngine.SceneManagement;
 [DefaultExecutionOrder(-50)]
 public class GameMusic : MonoBehaviour
 {
-    public enum Track { None, Title, Story, Tutorial, Boss, BossFinal }
+    public enum Track { None, Title, Story, Tutorial, Boss, BossFinal, Chapter2 }
 
     /// <summary>Resources/Sounds 안의 파일 이름(확장자 제외).</summary>
     public static string ResourceName(Track t)
@@ -31,6 +32,7 @@ public class GameMusic : MonoBehaviour
             case Track.Tutorial: return "Mechanical Readiness";
             case Track.Boss: return "Time-Warp Assault";
             case Track.BossFinal: return "Everything at Once";
+            case Track.Chapter2: return "Echoes of the Void";
             default: return null;
         }
     }
@@ -45,6 +47,7 @@ public class GameMusic : MonoBehaviour
             case Track.Tutorial: return 0.35f;
             case Track.Boss: return 0.42f;
             case Track.BossFinal: return 0.46f;
+            case Track.Chapter2: return 0.35f;
             default: return 0f;
         }
     }
@@ -78,7 +81,7 @@ public class GameMusic : MonoBehaviour
     private Track _current = Track.None;
 
     // 장면 판별(씬이 바뀔 때만 다시 찾는다)
-    private bool _titleScene, _tutorialScene;
+    private bool _titleScene, _tutorialScene, _chapter2Scene;
     private BossController _finalLatchedFor;    // 이 보스 전투에서 2페이즈에 들어갔는가
     private float _lastBattleTime = -99f;
 
@@ -128,6 +131,7 @@ public class GameMusic : MonoBehaviour
     {
         _titleScene = FindFirstObjectByType<MainMenu>() != null;
         _tutorialScene = FindFirstObjectByType<TutorialController>() != null;
+        _chapter2Scene = FindFirstObjectByType<Chapter2Opening>() != null || FindFirstObjectByType<Chapter2Controller>() != null;
     }
 
     private void Update()
@@ -174,6 +178,7 @@ public class GameMusic : MonoBehaviour
         bool holding = (_current == Track.Boss || _current == Track.BossFinal) &&
                        Time.unscaledTime - _lastBattleTime <= battleHoldTime &&
                        (boss == null || !boss.IsDead);
+        if (!holding && _chapter2Scene && (boss == null || boss.IsDead)) return Track.Chapter2;
         return holding ? _current : Track.None;   // 도착 연출·등장 컷신 동안, 그리고 격파 뒤엔 조용히
     }
 

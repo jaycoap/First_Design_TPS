@@ -24,7 +24,7 @@ using UnityEditor.SceneManagement;
 ///
 /// 메뉴: Tools/TPS/게임 흐름/...
 /// </summary>
-public static class GameFlowSceneSetup
+public static partial class GameFlowSceneSetup
 {
     private const string ScenesFolder = "Assets/Scenes";
     private const string TitleScenePath = ScenesFolder + "/TitleScene.unity";
@@ -127,7 +127,7 @@ public static class GameFlowSceneSetup
         => BuildFlowScene(TutorialScenePath, TutorialStageName, StageSwapper.FitMode.HumanScale, TutorialRoomHeight,
                           Kind.Tutorial, BossScenePath);
 
-    [MenuItem("Tools/TPS/게임 흐름/3. 빌드 세팅 순서 맞추기 (타이틀 → 스토리 → 튜토리얼 → 보스)")]
+    [MenuItem("Tools/TPS/게임 흐름/3. 빌드 세팅 순서 맞추기 (타이틀 → 스토리 → 튜토리얼 → 보스 → 2장)")]
     public static void FixBuildOrder()
     {
         // 첫 번째가 게임을 켜면 처음 뜨는 씬이다
@@ -137,6 +137,8 @@ public static class GameFlowSceneSetup
             new EditorBuildSettingsScene(StoryScenePath, File.Exists(StoryScenePath)),
             new EditorBuildSettingsScene(TutorialScenePath, File.Exists(TutorialScenePath)),
             new EditorBuildSettingsScene(BossScenePath, File.Exists(BossScenePath)),
+            new EditorBuildSettingsScene(Chapter2StoryScenePath, File.Exists(Chapter2StoryScenePath)),
+            new EditorBuildSettingsScene(Chapter2ScenePath, File.Exists(Chapter2ScenePath)),
         };
 
         var missing = new System.Collections.Generic.List<string>();
@@ -144,12 +146,14 @@ public static class GameFlowSceneSetup
         if (!File.Exists(StoryScenePath)) missing.Add("스토리");
         if (!File.Exists(TutorialScenePath)) missing.Add("튜토리얼");
         if (!File.Exists(BossScenePath)) missing.Add("보스");
+        if (!File.Exists(Chapter2StoryScenePath)) missing.Add("2장 도입");
+        if (!File.Exists(Chapter2ScenePath)) missing.Add("2장");
 
         Debug.Log(missing.Count == 0
-            ? "<color=lime>[게임 흐름]</color> 빌드 세팅을 타이틀 → 스토리 → 튜토리얼 → 보스 순서로 맞췄습니다. " +
+            ? "<color=lime>[게임 흐름]</color> 빌드 세팅을 타이틀 → 스토리 → 튜토리얼 → 보스 → 2장 순서로 맞췄습니다. " +
               "이제 TitleScene을 열고 Play하면 처음부터 흐름대로 진행됩니다."
             : $"[게임 흐름] 빌드 세팅에 순서를 등록했지만, {string.Join(", ", missing)} 씬이 아직 없어 " +
-              "빌드하면 그 자리가 빕니다. 먼저 위 1·2번 메뉴로 씬을 만드세요.");
+              "빌드하면 그 자리가 빕니다. 먼저 이 메뉴의 씬 만들기 항목으로 씬을 만드세요.");
     }
 
     // ---------- 공통 ----------
