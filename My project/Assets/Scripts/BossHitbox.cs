@@ -65,7 +65,6 @@ public class BossHitbox : MonoBehaviour, IDamageable, IWeakPoint
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal)
     {
         if (owner == null) return;
-        Coach.Hit(hitPoint, damageMultiplier);
         owner.TakeDamage(amount * damageMultiplier, hitPoint, hitNormal, this);
     }
 

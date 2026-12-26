@@ -403,8 +403,8 @@ public class TutorialController : MonoBehaviour
 
             case Step.Fire:
                 title = korean ? "사격" : "FIRE";
-                body = korean ? "조준한 채 마우스 왼쪽 버튼으로 표적을 부수세요.\n머리를 맞히면 피해와 타임포스가 늘어납니다."
-                              : "Hold aim and destroy the target with LEFT MOUSE.\nHeadshots deal more damage and give Time Force.";
+                body = korean ? "조준한 채 마우스 왼쪽 버튼으로 표적을 부수세요."
+                              : "Hold aim and destroy the target with LEFT MOUSE.";
                 return;
 
             case Step.Reload:

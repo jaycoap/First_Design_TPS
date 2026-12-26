@@ -6,11 +6,11 @@ using UnityEngine.InputSystem.Controls;
 using UnityEngine.UI;
 
 /// <summary>
-/// 플레이 중의 안내. 게임을 멈추고 글을 읽히는 대신, 필요한 순간에 필요한 자리(적의 머리, 퍼즐, 내 옆)에
+/// 플레이 중의 안내. 게임을 멈추고 글을 읽히는 대신, 필요한 순간에 필요한 자리(퍼즐, 내 옆)에
 /// 눌러야 할 키를 띄우고 직접 해 보면 사라진다.
 ///  <see cref="Show"/> — 배울 때까지 상황마다 다시 뜨는 키 안내. 익힌 것은 <see cref="GuideBook"/>이 기억한다.
 ///  <see cref="Tag"/>  — 매 프레임 부르는 동안만 떠 있는 이름표(남은 시간, 순서 번호).
-///  <see cref="Pop"/>  — 떠올랐다 사라지는 짧은 글(부위별 배율).
+///  <see cref="Pop"/>  — 떠올랐다 사라지는 짧은 글(퍼즐의 순서 번호).
 /// 처음으로 공격 예고 안에 들어선 순간에는 시간을 잠깐 늦춰 피할 틈을 준다(<see cref="Warn"/>).
 /// </summary>
 public class Coach : MonoBehaviour
@@ -24,7 +24,7 @@ public class Coach : MonoBehaviour
         public Func<bool> done;
         public float left, fade, learnedAt = -1f;
         public bool closing, seen;   // seen: 가리키는 것이 화면 안에 있다
-        public RectTransform rt, mark;
+        public RectTransform rt;
         public CanvasGroup group;
         public readonly List<(string key, Image img)> caps = new List<(string, Image)>();
     }
@@ -97,7 +97,7 @@ public class Coach : MonoBehaviour
     /// <param name="always">이미 익힌 것이어도 띄운다(튜토리얼)</param>
     /// <returns>지금 떠 있으면 true</returns>
     public static bool Show(string id, string keys, string ko, string en, Func<Vector3?> at, Func<bool> done,
-                            float seconds = 9f, bool always = false, bool mark = false)
+                            float seconds = 9f, bool always = false)
     {
         var c = Ensure();
         if (c._cues.Exists(q => q.id == id && !q.closing)) return true;
@@ -106,13 +106,13 @@ public class Coach : MonoBehaviour
         if (at != null && !always && c._cues.Exists(q => q.at != null && q.fade > 0f)) return false;
         // 플레이어 옆자리는 하나뿐이다
         if (at == null && !always && c._cues.Exists(q => q.at == null)) return false;
-        c.Add(id, keys, c._korean ? ko : en, at, done, seconds, mark);
+        c.Add(id, keys, c._korean ? ko : en, at, done, seconds);
         return true;
     }
 
     public static bool Showing(string id) => _instance != null && _instance._cues.Exists(q => q.id == id && !q.closing);
 
-    private void Add(string id, string keys, string text, Func<Vector3?> at, Func<bool> done, float seconds, bool mark)
+    private void Add(string id, string keys, string text, Func<Vector3?> at, Func<bool> done, float seconds)
     {
         var cue = new Cue { id = id, at = at, done = done, left = seconds };
         var panel = HudUI.MakeAngled(transform, "Cue_" + id, Dark, cornerScale: 2f);
@@ -161,14 +161,6 @@ public class Coach : MonoBehaviour
         cue.rt.anchorMin = cue.rt.anchorMax = new Vector2(0.5f, 0.5f);
         cue.rt.pivot = new Vector2(at == null ? 0f : 0.5f, 0f);
 
-        if (mark)
-        {
-            // 노려야 할 자리를 감싸는 꺾쇠
-            cue.mark = new GameObject("Mark_" + id, typeof(RectTransform)).GetComponent<RectTransform>();
-            cue.mark.SetParent(transform, false);
-            cue.mark.sizeDelta = new Vector2(76f, 76f);
-            HudUI.AddCornerBrackets(cue.mark, new Color(1f, 0.82f, 0.2f), 22f);
-        }
         _cues.Add(cue);
         Move(cue, 0f);
         GameSfx.Play(Sfx.CueIn);
@@ -213,7 +205,6 @@ public class Coach : MonoBehaviour
             if (c.closing && c.fade <= 0f && !stay)
             {
                 Destroy(c.rt.gameObject);
-                if (c.mark != null) Destroy(c.mark.gameObject);
                 _cues.RemoveAt(i);
                 continue;
             }
@@ -283,15 +274,9 @@ public class Coach : MonoBehaviour
         c.seen = seen;
         if (seen)
         {
-            if (c.mark != null) c.mark.anchoredPosition = p;
-            c.rt.anchoredPosition = Inside(c.at == null ? p + new Vector2(120f, 0f) : p + new Vector2(0f, c.mark != null ? 52f : 14f), c.rt.sizeDelta, c.rt.pivot.x);
+            c.rt.anchoredPosition = Inside(c.at == null ? p + new Vector2(120f, 0f) : p + new Vector2(0f, 14f), c.rt.sizeDelta, c.rt.pivot.x);
         }
         c.group.alpha = seen || c.learnedAt > 0f ? alpha : 0f;
-        if (c.mark != null)
-        {
-            c.mark.gameObject.SetActive(seen && alpha > 0.05f);
-            c.mark.localScale = Vector3.one * (1f + 0.12f * Mathf.Sin(Time.unscaledTime * 6f));
-        }
     }
 
     private void LateUpdate()
@@ -366,47 +351,6 @@ public class Coach : MonoBehaviour
         c._pops.Add(l);
     }
 
-    private static int _hits;
-    private static float _nextHitPop;
-
-    /// <summary>맞힌 부위의 배율을 처음 몇 번 띄워, 어디를 쏴야 하는지 쏘면서 알게 한다.</summary>
-    public static void Hit(Vector3 at, float scale)
-    {
-        if (scale > 1.001f) _lastWeak = Time.unscaledTime;
-        if (_hits >= 16 || Mathf.Abs(scale - 1f) < 0.01f || Time.unscaledTime < _nextHitPop) return;
-        _hits++;
-        _nextHitPop = Time.unscaledTime + 0.45f;
-        if (scale > 1f) Pop(at, $"약점 ×{scale:0.#}", $"WEAK ×{scale:0.#}", new Color(1f, 0.84f, 0.25f), 28);
-        else Pop(at, $"×{scale:0.#}", $"×{scale:0.#}", new Color(0.72f, 0.78f, 0.85f), 22);
-    }
-
-    private static float _lastWeak = -1f;
-
-    /// <summary>처음 마주친 적의 머리를 짚어 준다. 약점을 한 번 맞히면 끝난다.</summary>
-    public static void Weak(EtherEnemy enemy, Collider head)
-    {
-        if (GuideBook.WasSeen("weak") || Showing("danger") || Camera.main == null) return;
-        // 화면에 보이는 적만 짚는다
-        Vector3 v = Camera.main.WorldToViewportPoint(head.bounds.center);
-        if (v.z <= 0f || v.x < 0.1f || v.x > 0.75f || v.y < 0.25f || v.y > 0.85f) return;
-        float from = Time.unscaledTime;
-        Show("weak", "RMB LMB", "머리가 약점", "Aim for the head",
-             () => enemy == null || enemy.IsDead ? (Vector3?)null : head.bounds.center, () => _lastWeak > from, 10f, mark: true);
-    }
-
-    private Collider _bossHead;
-
-    private void WeakBoss()
-    {
-        var boss = BossController.Active;
-        if (_bossHead == null || !_bossHead.transform.IsChildOf(boss.transform))
-            foreach (var h in boss.GetComponentsInChildren<BossHitbox>()) if (h.IsWeakPoint) { _bossHead = h.Collider; break; }
-        if (_bossHead == null) return;
-        float from = Time.unscaledTime;
-        Show("weak", "RMB LMB", "머리가 약점", "Aim for the head",
-             () => boss == null || boss.IsDead || _bossHead == null ? (Vector3?)null : _bossHead.bounds.center, () => _lastWeak > from, 10f, mark: true);
-    }
-
     // ---------- 첫 위기 ----------
 
     private bool _slow;
@@ -461,7 +405,6 @@ public class Coach : MonoBehaviour
         bool boss = MinionBoss.Active != null || (BossController.Active != null && !BossController.Active.IsDead);
         bool fighting = boss || EtherEnemy.All.Exists(e => !e.IsDead);
         if (!fighting) return;
-        if (BossController.Active != null && !BossController.Active.IsDead && !GuideBook.WasSeen("weak") && !Showing("danger")) WeakBoss();
         if (_stats.Health < _stats.MaxHealth * 0.45f && _stats.TimeForce >= shift.RewindCost && shift.RewindRemain <= 0f)
             Show("use_rewind", "T", "5초 전으로 되감기", "Rewind 5 seconds", null, () => TimeShiftController.RewindActive, 7f);
         else if (boss && _cam != null && _cam.IsAiming && _stats.TimeForce >= shift.SupportCost && shift.SupportRemain <= 0f)
@@ -472,9 +415,6 @@ public class Coach : MonoBehaviour
     private static void ResetStatics()
     {
         _instance = null;
-        _hits = 0;
-        _nextHitPop = 0f;
-        _lastWeak = -1f;
         Quiet.Clear();
         Missed.Clear();
     }

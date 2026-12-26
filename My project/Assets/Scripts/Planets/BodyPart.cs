@@ -79,7 +79,6 @@ public class BodyPart : MonoBehaviour, IDamageable, IWeakPoint
     {
         if (_body == null || _body.IsDead) return;
         _onHit?.Invoke();
-        Coach.Hit(hitPoint, _scale);
         _body.TakeDamage(amount * _scale, hitPoint, hitNormal);
     }
 }

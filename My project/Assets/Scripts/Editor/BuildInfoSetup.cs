@@ -15,7 +15,7 @@ public static class BuildInfoSetup
 {
     public const string ProductName = "Chrono Break";
     public const string CompanyName = "Jaycoap";
-    public const string Version = "1.6.0";
+    public const string Version = "1.6.1";
     public const string IconPath = "Assets/Icon/ChronoBreak_Icon.png";
 
     static BuildInfoSetup()
