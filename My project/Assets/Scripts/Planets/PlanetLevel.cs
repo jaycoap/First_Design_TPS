@@ -13,8 +13,6 @@ public class LevelRoom : IArea
     public Transform root;
     public readonly List<LevelDoor> doors = new List<LevelDoor>();
     public readonly List<Light> lamps = new List<Light>();
-    /// <summary>벽면마다 붙은 것들. 카메라가 그 벽 너머로 물러나면 함께 감춘다.</summary>
-    public readonly List<(Vector3 normal, Renderer[] parts)> sides = new List<(Vector3, Renderer[])>();
 
     /// <summary>하수인과 싸우는 큰 방인가.</summary>
     public bool Arena => cells.width * cells.height >= 60;
@@ -234,68 +232,6 @@ public class PlanetLevel
         return room.ClampedInside(next, margin);
     }
 
-    // ---------- 벽 너머 카메라 ----------
-
-    private readonly HashSet<Renderer> _cut = new HashSet<Renderer>();
-    private Vector3Int _cutKey;
-    private int _cutDoors;
-
-    /// <summary>
-    /// 플레이어가 벽에 등을 대면 카메라는 벽 너머에서 방 안을 들여다본다. 벽면은 방 쪽에서만 보이는 한 겹이라
-    /// 저절로 비치고, 그 벽에 붙은 장식과 카메라가 들어간 옆방만 감추면 된다. 방 안에 있으면 모두 되돌린다.
-    /// 화면 한가운데의 광선이 방 안으로 들어서는 거리를 돌려준다(방 안이면 0).
-    /// </summary>
-    public float CutAway(Vector3 eye, Vector3 forward, Vector3 player)
-    {
-        LevelRoom room = RoomAt(player);
-        float edge = WallInset * K;
-        if (room == null || room.Contains(eye, edge)) { Cut(null, Vector3Int.zero, eye); return 0f; }
-        var side = new Vector3Int(eye.x < room.min.x + edge ? -1 : eye.x > room.max.x - edge ? 1 : 0, room.id, eye.z < room.min.z + edge ? -1 : eye.z > room.max.z - edge ? 1 : 0);
-        Cut(room, side, eye);
-        float enter = 0f;
-        for (int a = 0; a < 3; a += 2)
-        {
-            if (Mathf.Abs(forward[a]) < 1e-3f || side[a] == 0) continue;
-            enter = Mathf.Max(enter, ((side[a] < 0 ? room.min[a] + edge : room.max[a] - edge) - eye[a]) / forward[a]);
-        }
-        return enter;
-    }
-
-    private void Cut(LevelRoom room, Vector3Int key, Vector3 eye)
-    {
-        int open = 0;
-        if (room != null) for (int i = 0; i < room.doors.Count; i++) if (room.doors[i].IsOpen) open |= 1 << i;
-        if (key == _cutKey && open == _cutDoors) return;
-        _cutKey = key;
-        _cutDoors = open;
-        foreach (var r in _cut) if (r != null) r.forceRenderingOff = false;
-        _cut.Clear();
-        if (room == null) return;
-        foreach (var (n, parts) in room.sides)
-            if (n.x * key.x > 0.5f || n.z * key.z > 0.5f) foreach (var p in parts) if (p != null) _cut.Add(p);
-        foreach (var other in rooms.Values)
-        {
-            if (other == room) continue;
-            // 열린 문 너머로 보이는 방은 남긴다. 단, 카메라가 물러난 쪽의 방은 감춘다
-            Vector3 d = other.Center - room.Center;
-            bool behind = key.x * d.x > 0f && Mathf.Abs(d.x) > (room.Size.x + other.Size.x) * 0.49f || key.z * d.z > 0f && Mathf.Abs(d.z) > (room.Size.z + other.Size.z) * 0.49f;
-            if (!behind && room.doors.Exists(x => x.IsOpen && x.Other(room) == other)) continue;
-            foreach (var r in other.root.GetComponentsInChildren<Renderer>()) _cut.Add(r);
-        }
-        // 다른 방의 문과 소품, 그리고 카메라 쪽 벽의 문
-        foreach (var d in doors)
-        {
-            Vector3 off = d.transform.position - room.Center;
-            bool near = key.x * off.x > room.Size.x * 0.45f || key.z * off.z > room.Size.z * 0.45f;
-            if (near || !room.doors.Contains(d)) foreach (var r in d.GetComponentsInChildren<Renderer>()) _cut.Add(r);
-        }
-        var dressing = root.Find("Dressing");
-        if (dressing != null)
-            foreach (Transform t in dressing)
-                if (!room.Contains(t.position)) foreach (var r in t.GetComponentsInChildren<Renderer>()) _cut.Add(r);
-        foreach (var r in _cut) r.forceRenderingOff = true;
-    }
-
     /// <summary>씬을 떠날 때 부른다 — 다음 씬의 적이 지난 행성의 맵을 보지 않게.</summary>
     public void Close()
     {
@@ -356,7 +292,8 @@ public class PlanetLevel
         {
             Part own = new Part(), strip = new Part();
             Side(r, wall, own, strip, start, s, n, count);
-            r.sides.Add((n, new[] { Emit(r.root, "WallTrim", own, _trim), Emit(r.root, "Light", strip, _light) }));
+            Emit(r.root, "WallTrim", own, _trim);
+            Emit(r.root, "Light", strip, _light);
         }
         Wall(new Vector3(r.min.x, y, r.max.z), Vector3.right, Vector3.forward, r.cells.width);
         Wall(new Vector3(r.max.x, y, r.min.z), Vector3.left, Vector3.back, r.cells.width);
@@ -481,7 +418,6 @@ public class PlanetLevel
             (Vector3.left, new Vector3(r.min.x, 0f, r.min.z), Vector3.forward, r.cells.height),
         })
         {
-            var made = new List<Renderer>();
             // 상징물은 문이 없는 벽 가운데, 들어오는 문의 맞은편을 먼저 고른다
             bool shrine = r.Arena && r.doors.Count > 0 && Vector3.Dot((r.doors[0].transform.position - r.Center).normalized, n) < -0.8f;
             for (int i = 0; i < count; i++)
@@ -490,17 +426,14 @@ public class PlanetLevel
                 if (r.pit || r.doors.Exists(d => (d.transform.position - at).magnitude < 2.4f * K)) continue;
                 if (shrine && Mathf.Abs(i + 0.5f - count * 0.5f) < 1.6f) continue;
                 if ((i + r.id) % 2 == 0 && !r.Arena) continue;
-                var bay = Place("WallBay_" + (i * 2 + r.id + (int)(n.x + n.z * 2f) + 9) % 3, at, -n, new Vector3(1f, tall, 1f));
-                made.AddRange(bay.GetComponentsInChildren<Renderer>());
+                Place("WallBay_" + (i * 2 + r.id + (int)(n.x + n.z * 2f) + 9) % 3, at, -n, new Vector3(1f, tall, 1f));
             }
             if (shrine)
             {
                 var mark = Place("Landmark", start + s * count * 0.5f * Cell - n * inset, -n, Vector3.one * 1.5f);
-                made.AddRange(mark.GetComponentsInChildren<Renderer>());
                 Block(r.root, "LandmarkBlock", mark.position - n * 0.9f * K + Vector3.up * 2f * K, Abs(s) * 6f * K + Vector3.up * 4f * K + Abs(n) * 1.8f * K);
                 Kit.Lamp(mark, new Vector3(0f, 3f, 3.4f), info.accent, 16f, 30f, K);
             }
-            if (made.Count > 0) r.sides.Add((n, made.ToArray()));
         }
 
         // 네 귀퉁이의 기둥
@@ -509,11 +442,8 @@ public class PlanetLevel
         {
             Vector3 at = new Vector3(x == 0 ? r.min.x + corner : r.max.x - corner, 0f, z == 0 ? r.min.z + corner : r.max.z - corner);
             if (r.pit || r.doors.Exists(d => (d.transform.position - at).magnitude < 2.4f * K)) continue;
-            var column = Place("Column", at, new Vector3(x == 0 ? 1f : -1f, 0f, 0f), new Vector3(1f, r.height / K / 3.4f, 1f));
+            Place("Column", at, new Vector3(x == 0 ? 1f : -1f, 0f, 0f), new Vector3(1f, r.height / K / 3.4f, 1f));
             Block(r.root, "ColumnBlock", at + Vector3.up * r.height * 0.5f, new Vector3(0.8f * K, r.height, 0.8f * K));
-            var parts = column.GetComponentsInChildren<Renderer>();
-            r.sides.Add((x == 0 ? Vector3.left : Vector3.right, parts));
-            r.sides.Add((z == 0 ? Vector3.back : Vector3.forward, parts));
         }
 
         // 천장에 매달린 것 — 등과 겹치지 않게 칸 모서리에 건다
@@ -597,9 +527,9 @@ public class PlanetLevel
         go.AddComponent<BoxCollider>().size = size;
     }
 
-    private static Renderer Emit(Transform parent, string name, Part p, Material mat)
+    private static void Emit(Transform parent, string name, Part p, Material mat)
     {
-        if (p.v.Count == 0) return null;
+        if (p.v.Count == 0) return;
         var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
         mesh.SetVertices(p.v);
         mesh.SetNormals(p.n);
@@ -610,9 +540,7 @@ public class PlanetLevel
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = mat;
-        return mr;
+        go.AddComponent<MeshRenderer>().sharedMaterial = mat;
     }
 
     // ---------- 조명 ----------

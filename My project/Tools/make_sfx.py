@@ -3,7 +3,7 @@
     python -X utf8 make_sfx.py            전부 다시 만든다
     python -X utf8 make_sfx.py Step Door  이름에 Step이나 Door가 든 것만
 
-외부 음원을 쓰지 않는다. 파일 이름은 enum Sfx 의 이름과 같고, 뒤의 _1, _2 …는 번갈아 나는 변주다.
+적의 공격음은 Tools/src 의 녹음을 재료로 쓰고, 나머지는 모두 합성한다. 파일 이름은 enum Sfx 의 이름과 같고, 뒤의 _1, _2 …는 번갈아 나는 변주다.
 마음에 드는 실제 음원을 구하면 같은 이름의 파일로 덮어쓰면 된다. 필요한 것: numpy, scipy
 """
 import os, sys, zlib
@@ -165,6 +165,77 @@ def verb(x, time=0.5, wet=0.25, bright=4000, pre=0.012):
 
 
 def drive(x, k): return np.tanh(x / (np.max(np.abs(x)) + 1e-9) * k)
+
+
+# ---------- 녹음 재료 ----------
+# Tools/src 의 WAV는 Resources/Sounds 에 있는 실제 음원(괴물 울음·휘두르는 바람·폭음)을 옮긴 것이다.
+# 적의 공격음은 맑은 전자음 대신 이 녹음을 늦추고 찢어 뼈대로 쓴다.
+
+_REAL = {}
+
+
+def real(name, speed=1.0, start=0.0, dur=None):
+    """녹음을 speed배로 재생한 것. speed는 숫자나 (시각 0~1, 배속)의 목록이고, dur는 결과의 길이(초)."""
+    if name not in _REAL:
+        sr, x = wavfile.read(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src', name + '.wav'))
+        assert sr == SR
+        _REAL[name] = x / 32768.0
+    x = _REAL[name]
+    s = np.full(N(dur or (len(x) / SR - start) / speed), speed, float) if np.isscalar(speed) else curve(dur, *speed)
+    at = start * SR + np.cumsum(s) - s[0]
+    y = np.interp(at, np.arange(len(x)), x, right=0.0)
+    k = min(N(0.004), len(y))
+    y[:k] *= np.linspace(0, 1, k)
+    return y / (np.max(np.abs(y)) + 1e-9)
+
+
+def rasp(d, rate, depth=0.7):
+    """목이 갈리는 떨림 — 고르지 않은 빠르기로 여닫힌다."""
+    w = lp(R.standard_normal(N(d)), 18)
+    ph = np.cumsum(rate * (1 + 0.35 * w / (np.std(w) + 1e-9))) / SR
+    return 1 - depth * (0.5 + 0.5 * np.sin(2 * np.pi * ph)) ** 2
+
+
+def snarl(d, speed, start=0.3, rough=30, k=4.0, low=0.6, spit=0.25, bright=5200):
+    """짐승의 으르렁거림: 늦춘 울음 + 한 옥타브 아래 + 갈리는 떨림 + 침 튀는 숨."""
+    pts = [(0, speed), (1, speed)] if np.isscalar(speed) else speed
+    a = real('alien', pts, start, d)
+    b = real('alien', [(t, s * 0.52) for t, s in pts], start + 0.05, d)
+    x = a * rasp(d, rough) + b * low * rasp(d, rough * 0.6, 0.5)
+    env = np.sqrt(lp(x ** 2, 25).clip(0))
+    x = x + air(d, (0, 2600), (1, 1700), width=0.9) * env / (env.max() + 1e-9) * spit * 3
+    return lp(hp(drive(x, k), 55), bright)
+
+
+def swipe(d, speed=1.0, name='whoosh1', start=0.18, k=2.2):
+    """무거운 것을 휘두르는 바람."""
+    return drive(real(name, speed, start, d) * hump(d, 0.35, 0.8, 1.2), k)
+
+
+def crack(k=3.0, d=0.05): return lp(drive(hp(R.standard_normal(N(d)), 500) * decay(d, 95, 0.0003), k), 6500)
+
+
+def slam(d=0.7, weight=1.0, start=0.09, k=2.6):
+    """바닥을 때리는 충격: 갈라지는 첫 소리 → 폭음 → 짓눌린 잡음."""
+    return mix((crack(4), 0, 0.9), (drive(real('boom', 0.95 / weight, start, d), k) * decay(d, 5.5, 0.002), 0, 1.0), (thud(min(d, 0.5), 125 / weight, 34 / weight, 9), 0, 1.3),
+               (drive(lp(R.standard_normal(N(0.25)), 1900), 3) * decay(0.25, 17), 0, 0.55))
+
+
+def shred(d, count=16, f=(900, 4200)):
+    """살이나 줄기가 찢기는 소리."""
+    return grains(d, count, lambda: drive(air(u(0.012, 0.035), (0, u(*f)), (1, u(*f)), width=0.7), 4) * u(0.25, 1), lambda: R.random() ** 1.3)
+
+
+def arc(d, dens=70, bright=2200):
+    """전기가 물어뜯듯 튀는 소리."""
+    z = grains(d, int(dens * d), lambda: hp(R.standard_normal(N(u(0.004, 0.02))), bright) * u(0.2, 1) ** 1.5)
+    hum = np.sign(np.sin(2 * np.pi * 57 * T(d))) * lp(R.standard_normal(N(d)), 900)
+    return drive(z + hum * 0.8, 3)
+
+
+def burn(d, *pts, k=3.5, width=0.9):
+    """찢어지는 불꽃·광선의 몸통 — 음정이 없는 거친 띠잡음."""
+    return drive(air(d, *pts, width=width) * rasp(d, 47, 0.55), k)
 
 
 # ---------- 플레이어 ----------
@@ -393,15 +464,18 @@ def EnemySpawn():
     return verb(mix((air(d, (0, 300), (0.7, 2600), (1, 900), width=0.7) * hump(d, 0.7), 0, 0.8), (tone(d, (0, 70), (0.7, 260), (1, 90), detune=0.02) * hump(d, 0.7), 0, 0.5), (thud(0.2, 130, 50, 18), 0.48, 0.8)), 0.6, 0.35)
 
 
-@sound(2, -20)
+@sound(2, -21)
 def DroneCharge():
+    # 톱니처럼 갈리며 차오른다 — 쏘기 직전이 가장 시끄럽다
     d = 0.95
-    wob = 1 - 0.45 * (0.5 + 0.5 * np.sin(2 * np.pi * np.cumsum(curve(d, (0, 7), (1, 34))) / SR))
-    return mix((tone(d, (0, 340), (1, 1250), shape='tri', detune=0.006) * wob * hump(d, 0.93, 1.3, 1), 0, 0.5), (tone(d, (0, 85), (1, 170), shape='saw') * hump(d, 0.93, 1, 1), 0, 0.2), (click(0.03, 2400, 160), 0, 0.4), (modal(0.1, 1750, (1, 2), 50), 0.0, 0.3))
+    rate = np.cumsum(curve(d, (0, 9), (1, 52))) / SR
+    gate = 0.35 + 0.65 * (np.sin(2 * np.pi * rate) > 0)
+    return mix((drive(air(d, (0, 420), (1, 1900), width=0.5) * gate, 4) * hump(d, 0.95, 1.4, 1), 0, 0.8), (arc(d, 55) * hump(d, 0.95, 2.2, 1), 0, 0.6), (lp(tone(d, (0, 46), (1, 92), shape='saw', detune=0.03), 900) * hump(d, 0.93, 1, 1), 0, 0.5))
 
 
-@sound(2, -17)
-def DroneShot(): return mix((tone(0.3, (0, 1500), (0.3, 420), (1, 170), detune=0.01) * decay(0.3, 13), 0, 0.7), (air(0.2, (0, 4500), (1, 700)) * decay(0.2, 20), 0, 0.7), (thud(0.14, 220, 80, 26), 0, 0.8))
+@sound(3, -16)
+def DroneShot():
+    return mix((crack(5, 0.04), 0, 1.1), (burn(0.24, (0, 3400), (0.25, 1300), (1, 420)) * decay(0.24, 15), 0, 1), (thud(0.2, 190, 52, 17), 0, 1.3), (arc(0.2, 90) * decay(0.2, 16), 0.015, 0.6), (real('boom', 1.7, 0.1, 0.2) * decay(0.2, 15), 0, 0.7))
 
 
 @sound(2, -16)
@@ -411,14 +485,17 @@ def DroneDeath():
     return verb(mix((z, 0, 0.7), (tone(0.62, (0, 900), (1, 90), shape='saw', vib=0.05, rate=23) * hump(0.62, 0.05, 1, 0.7), 0, 0.35), (thud(0.4, 130, 38, 10), 0.6, 1.4), (air(0.4, (0, 2600), (1, 260), width=1.1) * decay(0.4, 9), 0.6, 1.1), (modal(0.5, 340, METAL, 11), 0.62, 0.4), (grains(0.5, 12, lambda: pebble((900, 3600), 60)), 0.66, 0.5)), 0.5, 0.2)
 
 
-@sound(3, -19)
+@sound(3, -17)
 def LurkerGrowl():
-    d = u(0.55, 0.7)
-    return voice(d, [(0, u(78, 92)), (0.4, u(115, 135)), (1, 70)], [(0, 380, 900, 2300), (0.45, 640, 1250, 2700), (1, 420, 850, 2300)], 0.9, 0.5, 3) * hump(d, 0.4, 1, 1.1)
+    s = u(0.62, 0.74)
+    d = u(0.6, 0.72)
+    return snarl(d, [(0, s * 0.8), (0.35, s * 1.12), (1, s * 0.75)], 0.32, 34, 5) * hump(d, 0.3, 0.7, 1.1)
 
 
-@sound(2, -18)
-def LurkerSwing(): return mix((air(0.26, (0, 700), (0.45, 2900), (1, 700), width=0.5) * hump(0.26, 0.45), 0, 1), (voice(0.24, [(0, 150), (1, 95)], [(0, 680, 1300, 2700), (1, 500, 1000, 2400)], 0.8, 0.6, 3) * hump(0.24, 0.25), 0.02, 0.35))
+@sound(3, -15)
+def LurkerSwing():
+    # 덤벼들며 짖고, 갈퀴가 공기를 찢는다
+    return mix((snarl(0.34, [(0, u(1.0, 1.15)), (1, 0.7)], 0.38, 42, 6) * hump(0.34, 0.16, 0.7, 1.2), 0, 0.75), (swipe(0.3, u(1.25, 1.45)), 0.02, 1.0), (shred(0.16, 12), 0.09, 0.55), (thud(0.14, 130, 55, 24), 0.1, 0.8))
 
 
 @sound(3, -16)
@@ -427,19 +504,19 @@ def LurkerDeath():
     return verb(mix((voice(d, [(0, u(150, 180)), (0.25, u(190, 215)), (1, 58)], [(0, 700, 1300, 2700), (0.4, 600, 1100, 2500), (1, 330, 750, 2200)], 0.9, 0.6, 2.6) * hump(d, 0.15, 1, 1.2), 0, 0.8), (thud(0.22, 105, 48, 18), 0.62, 1), (air(0.2, (0, 900), (1, 350)) * decay(0.2, 20), 0.62, 0.6)), 0.5, 0.2)
 
 
-@sound(2, -20)
+@sound(2, -18)
 def CrawlerHiss():
     d = 0.62
-    cl = grains(d, 24, lambda: modal(0.02, u(1900, 3200), (1, 1.6), 230), lambda: R.random() ** 0.8)
-    return mix((air(d, (0, 3800), (0.7, 6200), (1, 4600), width=0.45) * hump(d, 0.7), 0, 0.8), (cl, 0, 0.8), (voice(d, [(0, 60), (1, 120)], [(0, 900, 2000, 3400), (1, 1200, 2500, 3800)], 1, 0.6, 2) * hump(d, 0.8), 0, 0.3))
+    return mix((snarl(d, [(0, 1.0), (1, 1.5)], 0.3, 60, 5, 0.35, 0.6, 9000) * hump(d, 0.72, 0.9, 1), 0, 0.8), (drive(air(d, (0, 2600), (0.7, 5200), (1, 3600), width=0.6) * rasp(d, 38), 3) * hump(d, 0.72), 0, 0.5), (grains(d, 30, lambda: crack(4, 0.012) * u(0.2, 1), lambda: R.random() ** 0.7), 0, 0.5))
 
 
-@sound(1, -19)
-def CrawlerLeap(): return mix((voice(0.34, [(0, 260), (0.4, 420), (1, 240)], [(0, 1100, 2300, 3600), (1, 900, 1900, 3200)], 0.7, 0.7, 2.4) * hump(0.34, 0.3), 0, 0.6), (air(0.34, (0, 800), (0.5, 2600), (1, 900), width=0.6) * hump(0.34, 0.5), 0, 0.8), (grains(0.08, 6, lambda: click(0.015, u(1800, 3500), 300)), 0, 0.7))
+@sound(2, -15)
+def CrawlerLeap():
+    return mix((snarl(0.42, [(0, 1.25), (0.3, 1.7), (1, 1.1)], 0.36, 55, 6, 0.5, 0.5, 8000) * hump(0.42, 0.18, 0.7, 1.1), 0, 0.9), (swipe(0.36, 1.2, 'whoosh2', 0.12), 0.02, 0.9), (shred(0.08, 6), 0, 0.5))
 
 
-@sound(2, -17)
-def CrawlerLand(): return mix((thud(0.24, 125, 48, 17), 0, 1.2), (grains(0.12, 9, lambda: pebble((900, 3000), 120)), 0, 0.8), (modal(0.25, 1250, GLASS, 26), 0, 0.25), (air(0.2, (0, 1600), (1, 400)) * decay(0.2, 22), 0, 0.7))
+@sound(2, -15)
+def CrawlerLand(): return mix((slam(0.4, 0.85), 0, 1), (shred(0.16, 9, (1400, 4800)), 0.01, 0.5), (grains(0.3, 14, lambda: pebble((700, 2600), 100), lambda: R.random() ** 1.6), 0.02, 0.6))
 
 
 @sound(2, -16)
@@ -452,18 +529,18 @@ def CrawlerDeath():
 def Skitter(): return mix((modal(0.03, u(1500, 2300), (1, 1.6, 2.7), 160), 0, 0.6), (click(0.02, u(2200, 3400), 350), 0, 0.6))
 
 
-@sound(1, -17)
+@sound(2, -16)
 def WardenRaise():
     d = 0.95
-    return verb(mix((tone(d, (0, 55), (1, 88), shape='saw', detune=0.012) * hump(d, 0.85, 1, 1), 0, 0.6), (air(d, (0, 220), (1, 900), width=0.7) * hump(d, 0.85), 0, 0.6), (grains(d, 18, lambda: pebble((400, 1600), 90)), 0, 0.4), (tone(d, (0, 220), (1, 330), vib=0.01) * hump(d, 0.8), 0, 0.18)), 0.6, 0.3)
+    return mix((snarl(d, [(0, 0.34), (1, 0.52)], 0.3, 21, 5, 0.8, 0.15, 2600) * hump(d, 0.8, 0.9, 1), 0, 1), (grains(d, 30, lambda: pebble((260, 1300), 80), lambda: R.random() ** 0.7), 0, 0.7), (drive(lp(R.standard_normal(N(d)), 240), 2) * hump(d, 0.85), 0, 0.5))
 
 
-@sound(1, -13)
-def WardenSlam(): return verb(mix((thud(0.6, 100, 30, 7.5), 0, 1.6), (air(0.35, (0, 1900), (1, 180), width=1.1) * decay(0.35, 13), 0, 1.1), (grains(0.7, 26, lambda: pebble((400, 2400), 70), lambda: R.random() ** 1.8), 0.03, 0.8), (modal(0.5, 720, GLASS, 13), 0, 0.2)), 0.8, 0.3, 2500)
+@sound(2, -12)
+def WardenSlam(): return verb(mix((slam(1.0, 1.35), 0, 1.2), (grains(0.8, 34, lambda: pebble((300, 2200), 65), lambda: R.random() ** 1.8), 0.02, 0.9), (snarl(0.5, 0.5, 0.4, 24, 5) * decay(0.5, 6), 0, 0.35)), 0.7, 0.22, 2200)
 
 
-@sound(1, -16)
-def WardenShot(): return verb(mix(*[(tone(0.34, (0, f * 2.4), (1, f)) * decay(0.34, 11), 0.018 * i, 0.4) for i, f in enumerate((196, 247, 294, 370, 440))], (thud(0.2, 170, 60, 19), 0, 1), (air(0.25, (0, 5000), (1, 900)) * decay(0.25, 16), 0, 0.6)), 0.6, 0.3)
+@sound(2, -15)
+def WardenShot(): return mix((crack(5), 0, 1), (burn(0.42, (0, 2600), (0.3, 900), (1, 260), width=1.1) * decay(0.42, 9), 0, 1), (drive(real('boom', 1.2, 0.1, 0.4), 2.5) * decay(0.4, 8), 0, 0.9), (snarl(0.3, [(0, 0.8), (1, 0.5)], 0.4, 30, 5) * decay(0.3, 9), 0, 0.4))
 
 
 @sound(1, -14)
@@ -486,137 +563,141 @@ def BossStagger():
     return verb(mix((thud(0.7, 120, 30, 6), 0, 1.4), (tone(0.9, (0, 700), (1, 60), detune=0.015) * decay(0.9, 4), 0, 0.5), (modal(0.9, 310, BELL, 6), 0, 0.4), (air(0.6, (0, 4000), (1, 250), width=1) * decay(0.6, 7), 0, 0.8), (grains(0.8, 20, lambda: pebble((500, 3000), 70), lambda: R.random() ** 1.5), 0.05, 0.5)), 0.9, 0.35)
 
 
-@sound(2, -18)
-def BlastGround(): return mix((thud(0.42, 115, 38, 10), 0, 1.4), (air(0.3, (0, 1500), (1, 220), width=1.1) * decay(0.3, 14), 0, 1), (grains(0.45, 15, lambda: pebble((450, 2400), 85), lambda: R.random() ** 1.6), 0.03, 0.7))
+@sound(3, -17)
+def BlastGround(): return mix((slam(0.55, 1.0, u(0.09, 0.3)), 0, 1), (grains(0.5, 20, lambda: pebble((350, 2300), 80), lambda: R.random() ** 1.6), 0.02, 0.8))
 
 
-@sound(1, -13)
-def Explosion(): return verb(mix((thud(0.9, 110, 26, 5), 0, 1.7), (drive(air(0.8, (0, 2400), (0.2, 900), (1, 130), width=1.4), 2) * decay(0.8, 5.5), 0, 1), (grains(0.9, 24, lambda: pebble((400, 2600), 55), lambda: R.random() ** 1.3), 0.08, 0.6)), 1.0, 0.35, 2200)
+@sound(2, -13)
+def Explosion(): return verb(mix((slam(1.1, 1.3), 0, 1.3), (burn(0.9, (0, 1900), (0.2, 700), (1, 120), k=4, width=1.4) * decay(0.9, 4.5), 0, 1), (grains(0.9, 28, lambda: pebble((350, 2600), 55), lambda: R.random() ** 1.3), 0.06, 0.6)), 0.9, 0.3, 2200)
 
 
 # ---------- 루브라: 드릴과 바위 ----------
 
-@sound(1, -17)
+@sound(1, -16)
 def DrillRev():
+    # 헛돌던 날이 물리며 비명을 지른다
     d = 1.0
-    r = curve(d, (0, 40), (0.7, 165), (1, 150))
-    am = 0.55 + 0.45 * np.sign(np.sin(2 * np.pi * np.cumsum(r * 0.5) / SR))
-    return mix((drive(tone(d, (0, 80), (0.7, 330), (1, 300), shape='saw', detune=0.012), 2.2) * am * hump(d, 0.7, 0.7, 1), 0, 0.5), (air(d, (0, 900), (0.7, 3200), (1, 2600), width=0.5) * am * hump(d, 0.7, 0.8, 1), 0, 0.5), (modal(0.3, 310, METAL, 20), 0, 0.2))
+    ph = np.cumsum(curve(d, (0, 24), (0.7, 118), (1, 108))) / SR
+    teeth = 0.25 + 0.75 * (ph % 1 < 0.45)
+    return mix((drive(air(d, (0, 700), (0.7, 2300), (1, 2000), width=0.6) * teeth, 5) * hump(d, 0.7, 0.6, 1), 0, 0.9), (drive(lp(tone(d, (0, 48), (0.7, 118), (1, 108), shape='saw', detune=0.02), 1500), 4) * hump(d, 0.7, 0.6, 1), 0, 0.6), (grains(d, 26, lambda: modal(0.05, u(700, 2600), METAL, 80) * u(0.2, 1)), 0, 0.5))
 
 
-@sound(1, -14)
-def DrillBurst(): return verb(mix((thud(0.5, 120, 34, 8.5), 0, 1.5), (drive(tone(0.5, (0, 360), (1, 190), shape='saw', detune=0.014), 2) * decay(0.5, 5), 0, 0.35), (grains(0.8, 36, lambda: pebble((350, 2600), 70), lambda: R.random() ** 1.5), 0, 1), (air(0.4, (0, 1500), (1, 250), width=1.1) * decay(0.4, 9), 0, 0.9)), 0.6, 0.25, 2600)
+@sound(2, -13)
+def DrillBurst(): return verb(mix((slam(0.8, 1.2), 0, 1.2), (drive(air(0.5, (0, 1700), (1, 800), width=0.6) * (0.3 + 0.7 * (T(0.5) * 85 % 1 < 0.5)), 5) * decay(0.5, 6), 0, 0.6), (grains(0.8, 40, lambda: pebble((300, 2600), 65), lambda: R.random() ** 1.5), 0, 1)), 0.6, 0.2, 2600)
 
 
-@sound(1, -15)
-def DrillThrust(): return mix((air(0.36, (0, 500), (0.4, 2400), (1, 600), width=0.7) * hump(0.36, 0.35), 0, 1), (drive(tone(0.4, (0, 260), (0.4, 420), (1, 210), shape='saw', detune=0.014), 2) * hump(0.4, 0.3), 0, 0.45), (thud(0.25, 130, 50, 15), 0.06, 0.8))
+@sound(2, -14)
+def DrillThrust(): return mix((swipe(0.42, 0.95), 0, 1.1), (drive(air(0.4, (0, 900), (0.35, 2200), (1, 900), width=0.6) * (0.3 + 0.7 * (T(0.4) * 105 % 1 < 0.5)), 5) * hump(0.4, 0.3), 0, 0.7), (slam(0.35, 0.95), 0.08, 0.6))
 
 
-@sound(1, -14)
-def RockCrash(): return verb(mix((thud(0.6, 105, 32, 8), 0, 1.6), (grains(1.0, 48, lambda: pebble((280, 2000), 60), lambda: R.random() ** 1.7), 0, 1.1), (lp(R.standard_normal(N(0.6)), 420) * decay(0.6, 8), 0, 0.8)), 0.7, 0.25, 2200)
+@sound(2, -13)
+def RockCrash(): return verb(mix((slam(0.8, 1.25, 0.6), 0, 1.2), (grains(1.0, 54, lambda: pebble((240, 1900), 55), lambda: R.random() ** 1.7), 0, 1.2), (drive(lp(R.standard_normal(N(0.6)), 520), 3) * decay(0.6, 8), 0, 0.6)), 0.7, 0.2, 2200)
 
 
 @sound(2, -20)
 def RockLift(): return mix((lp(R.standard_normal(N(0.8)), 200) * hump(0.8, 0.5) * 1.4, 0, 1), (grains(0.8, 22, lambda: pebble((350, 1900), 80)), 0, 0.8), (tone(0.8, (0, 52), (1, 84), detune=0.02) * hump(0.8, 0.6), 0, 0.5))
 
 
-@sound(1, -14)
+@sound(2, -13)
 def BeastRoar():
-    d = 1.25
-    f = [(0, 340, 800, 2100), (0.3, 620, 1150, 2500), (1, 330, 720, 2000)]
-    return verb(mix((voice(d, [(0, 62), (0.3, 98), (1, 48)], f, 0.95, 0.45, 3.4) * hump(d, 0.3, 0.8, 1), 0, 0.8), (voice(d, [(0, 93), (0.3, 141), (1, 70)], f, 0.9, 0.3, 3) * hump(d, 0.35, 0.9, 1), 0, 0.35)), 0.9, 0.3, 3000)
+    d = 1.5
+    s = u(0.52, 0.58)
+    return verb(mix((snarl(d, [(0, s * 0.8), (0.25, s * 1.15), (1, s * 0.7)], 0.3, 26, 6, 0.9, 0.2, 4200) * hump(d, 0.22, 0.6, 1), 0, 1), (drive(lp(R.standard_normal(N(d)), 190), 2) * hump(d, 0.25), 0, 0.35)), 0.8, 0.25, 3000)
 
 
-@sound(2, -16)
-def ClawRip(): return mix(*[(air(0.24, (0, 1000), (0.4, 3600), (1, 1100), width=0.4) * hump(0.24, 0.4), 0.028 * i, 0.7) for i in range(3)], (modal(0.2, 1900, METAL, 30), 0.09, 0.15), (thud(0.14, 150, 70, 28), 0.08, 0.5))
+@sound(3, -14)
+def ClawRip(): return mix((swipe(0.32, u(1.15, 1.35)), 0, 1.1), (shred(0.2, 20, (700, 3600)), 0.07, 0.9), *[(drive(air(0.11, (0, 3300), (1, 1300), width=0.35), 4) * hump(0.11, 0.2), 0.06 + 0.032 * i, 0.5) for i in range(3)], (thud(0.18, 140, 50, 20), 0.08, 0.9))
 
 
 # ---------- 이그니스: 쇳물과 망치 ----------
 
-@sound(1, -17)
+@sound(1, -16)
 def ForgeWind():
-    d = 0.75
-    return mix((modal(0.7, 92, PLATE, 5), 0, 0.35), (tone(d, (0, 64), (1, 128), shape='saw', detune=0.01) * hump(d, 0.85), 0, 0.45), (air(d, (0, 500), (1, 2400), width=0.7) * hump(d, 0.88), 0, 0.7), (grains(d, 10, lambda: modal(0.08, u(240, 420), METAL, 60)), 0, 0.35))
+    d = 0.8
+    return mix((snarl(d, [(0, 0.34), (1, 0.5)], 0.32, 19, 6, 0.9, 0.15, 2400) * hump(d, 0.85), 0, 0.9), (burn(d, (0, 300), (1, 1500), k=3) * hump(d, 0.9, 1.6, 1), 0, 0.6), (modal(0.6, 88, PLATE, 7), 0, 0.3))
 
 
-@sound(2, -15)
-def ForgePunch(): return mix((air(0.34, (0, 260), (0.4, 1200), (1, 300), width=0.7) * hump(0.34, 0.4), 0, 1.2), (modal(0.4, 150, PLATE, 12), 0.1, 0.4), (thud(0.3, 110, 42, 13), 0.1, 1.1), (air(0.3, (0, 4200), (1, 2000), width=0.5) * decay(0.3, 12), 0.1, 0.35))
+@sound(2, -13)
+def ForgePunch(): return mix((swipe(0.42, 0.8, 'whoosh2', 0.1), 0, 1.1), (slam(0.6, 1.2), 0.11, 1.2), (drive(modal(0.35, 146, PLATE, 16), 3), 0.11, 0.35), (burn(0.3, (0, 2600), (1, 900)) * decay(0.3, 12), 0.11, 0.35))
 
 
-@sound(1, -14)
+@sound(2, -13)
 def LavaErupt():
-    bub = grains(0.9, 22, lambda: tone(0.09, (0, u(90, 190)), (1, u(260, 480))) * hump(0.09, 0.4) * u(0.3, 1))
-    return verb(mix((thud(0.6, 95, 32, 8), 0, 1.3), (air(1.0, (0, 600), (0.2, 2200), (1, 700), width=1) * hump(1.0, 0.12, 1, 1.4), 0, 1), (bub, 0.05, 0.5), (grains(0.8, 40, lambda: click(0.015, u(2200, 6000), 380) * u(0.1, 0.8)), 0.1, 0.5)), 0.6, 0.2)
+    bub = grains(0.9, 26, lambda: drive(lp(R.standard_normal(N(0.07)), u(200, 600)), 3) * hump(0.07, 0.3) * u(0.3, 1))
+    return verb(mix((slam(0.8, 1.25), 0, 1.2), (burn(1.0, (0, 500), (0.15, 1500), (1, 420), width=1.1) * hump(1.0, 0.1, 0.8, 1.4), 0, 0.9), (bub, 0.05, 0.7), (grains(0.8, 40, lambda: click(0.015, u(1800, 5000), 380) * u(0.1, 0.8)), 0.1, 0.4)), 0.5, 0.18, 2600)
 
 
-@sound(2, -18)
-def LavaLob(): return mix((thud(0.25, 190, 70, 17), 0, 1.1), (air(0.45, (0, 1400), (1, 420), width=0.7) * decay(0.45, 7), 0, 0.9), (grains(0.35, 14, lambda: click(0.015, u(2200, 5000), 380) * u(0.1, 0.8)), 0.03, 0.5))
+@sound(2, -16)
+def LavaLob(): return mix((drive(real('boom', 1.35, 0.1, 0.35), 2.5) * decay(0.35, 9), 0, 1), (burn(0.5, (0, 1300), (1, 300)) * decay(0.5, 6), 0, 0.9), (crack(3), 0, 0.5))
 
 
-@sound(1, -13)
+@sound(2, -13)
 def ForgeRoar():
-    d = 1.3
-    return verb(mix((voice(d, [(0, 46), (0.3, 68), (1, 38)], [(0, 260, 640, 1700), (0.35, 420, 880, 2100), (1, 240, 560, 1600)], 0.8, 0.35, 4) * hump(d, 0.3, 0.8, 1), 0, 0.8), (modal(1.2, 98, PLATE, 3.4), 0, 0.4), (air(d, (0, 900), (0.3, 3000), (1, 900), width=0.7) * hump(d, 0.3), 0, 0.4)), 0.9, 0.3, 2800)
+    d = 1.6
+    s = u(0.37, 0.41)
+    return verb(mix((snarl(d, [(0, s * 0.8), (0.25, s * 1.15), (1, s * 0.75)], 0.32, 18, 7, 1.0, 0.12, 2800) * hump(d, 0.22, 0.6, 1), 0, 1), (burn(d, (0, 500), (0.3, 1500), (1, 400)) * hump(d, 0.28), 0, 0.35), (modal(1.0, 82, PLATE, 4.5), 0, 0.2)), 0.8, 0.25, 2600)
 
 
 # ---------- 글라시아: 얼음 ----------
 
 @sound(1, -17)
 def IceCharge():
+    # 얼음이 조여들며 금이 간다
     d = 1.7
-    return verb(mix((tone(d, (0, 392), (1, 784), vib=0.006, detune=0.004) * hump(d, 0.9), 0, 0.35), (tone(d, (0, 587), (1, 1175), vib=0.008) * hump(d, 0.93), 0, 0.2), (air(d, (0, 2500), (1, 8000), width=0.4) * hump(d, 0.92), 0, 0.5), (grains(d, 40, lambda: modal(0.05, u(2500, 6500), (1, 2.3), 90) * u(0.1, 0.7), lambda: R.random() ** 0.6), 0, 0.5)), 0.9, 0.4, 8000)
+    return mix((burn(d, (0, 600), (1, 3000), k=3, width=0.6) * hump(d, 0.95, 1.8, 1), 0, 0.8), (grains(d, 70, lambda: (crack(5, 0.014) + 0.4 * modal(0.014, u(1800, 5200), (1, 2.3), 120)) * u(0.15, 1), lambda: R.random() ** 0.55) * curve(d, (0, 0.3), (0.9, 1), (1, 0.6)), 0, 0.45), (snarl(d, [(0, 0.45), (1, 0.8)], 0.3, 44, 4, 0.7, 0.3, 3600) * hump(d, 0.93, 1.6, 1), 0, 0.9), (drive(lp(R.standard_normal(N(d)), 160), 2) * hump(d, 0.93), 0, 0.5))
 
 
-@sound(1, -14)
+@sound(1, -13)
 def IceBeam():
     d = 1.3
-    return verb(mix((drive(tone(d, (0, 1100), (0.1, 520), (1, 480), shape='saw', detune=0.007), 1.4) * hump(d, 0.05, 1, 0.8), 0, 0.35), (air(d, (0, 7500), (1, 4500), width=0.5) * hump(d, 0.05, 1, 0.9), 0, 0.8), (thud(0.4, 140, 45, 10), 0, 1), (modal(0.9, 1568, GLASS, 6), 0, 0.3)), 0.9, 0.3, 8000)
+    return mix((crack(6, 0.07), 0, 1.2), (slam(0.6, 1.0), 0, 0.9), (burn(d, (0, 6500), (0.15, 3200), (1, 2400), k=5, width=0.8) * hump(d, 0.05, 1, 0.8), 0, 0.9), (snarl(d, [(0, 1.0), (1, 0.7)], 0.32, 66, 6, 0.6, 0.3, 6000) * hump(d, 0.08, 1, 0.9), 0, 0.5), (grains(d, 50, lambda: crack(5, 0.012) * u(0.1, 1)), 0, 0.5))
 
 
 @sound(1, -18)
 def IceBlink(): return verb(mix((grains(0.4, 26, lambda: modal(0.06, u(2200, 7000), (1, 2.3), 80) * u(0.1, 1), lambda: R.random() ** 1.5), 0, 0.8), (air(0.45, (0, 6500), (1, 900), width=0.5) * hump(0.45, 0.2), 0, 0.8), (tone(0.4, (0, 1568), (1, 392)) * hump(0.4, 0.15), 0, 0.2)), 0.8, 0.4, 8000)
 
 
-@sound(3, -17)
-def IceShatter(): return mix((grains(0.5, 30, lambda: modal(0.08, u(1700, 7500), (1, 2.32, 4.2), 60) * u(0.1, 1), lambda: R.random() ** 2), 0, 1), (click(0.05, 3500, 110), 0, 1), (thud(0.14, 200, 80, 28), 0, 0.8), (modal(0.4, u(1300, 1600), GLASS, 14), 0, 0.3))
+@sound(3, -16)
+def IceShatter(): return mix((crack(6, 0.06), 0, 1.2), (slam(0.35, 0.8), 0, 0.8), (grains(0.5, 34, lambda: mix((modal(0.05, u(1500, 6200), (1, 2.32, 4.2), 90), 0, 1), (crack(4, 0.012), 0, 1)) * u(0.1, 1), lambda: R.random() ** 2), 0, 1))
+
+
+@sound(1, -15)
+def IceSing():
+    # 노래가 아니라 얼음 속에서 새어 나오는 비명
+    d = 1.6
+    return verb(mix((snarl(d, [(0, 0.75), (0.3, 1.15), (1, 0.6)], 0.28, 52, 4, 0.7, 0.5, 7000) * hump(d, 0.3, 0.8, 1), 0, 0.9), (snarl(d, [(0, 0.8), (0.3, 1.24), (1, 0.63)], 0.33, 38, 4, 0.2, 0.3, 7000) * hump(d, 0.35, 0.8, 1), 0.03, 0.5), (grains(d, 30, lambda: crack(4, 0.014) * u(0.1, 0.8)), 0, 0.4)), 1.2, 0.4, 5000)
 
 
 @sound(1, -17)
-def IceSing():
-    d = 1.6
-    return verb(mix(*[(tone(d, (0, f), (0.5, f * 1.02), (1, f), vib=0.008, rate=5) * hump(d, 0.4), 0.05 * i, 0.25) for i, f in enumerate((466, 698, 932, 1397))], (air(d, (0, 3000), (1, 6000), width=0.4) * hump(d, 0.5), 0, 0.3)), 1.4, 0.6, 7000)
-
-
-@sound(1, -19)
-def Frost(): return mix((air(0.9, (0, 5500), (1, 2600), width=0.6) * hump(0.9, 0.2), 0, 0.7), (grains(0.9, 60, lambda: click(0.012, u(3000, 9000), 480) * u(0.1, 1), lambda: R.random() ** 1.2), 0, 0.9), (tone(0.8, (0, 620), (1, 310), vib=0.01) * hump(0.8, 0.2), 0, 0.15))
+def Frost(): return mix((burn(0.9, (0, 4200), (1, 1300), k=3) * hump(0.9, 0.12, 0.8, 1.3), 0, 0.8), (grains(0.9, 60, lambda: crack(4, 0.012) * u(0.1, 1), lambda: R.random() ** 1.2), 0, 0.8), (thud(0.4, 110, 40, 10), 0, 0.9))
 
 
 # ---------- 염동력 ----------
 
-@sound(1, -18)
+@sound(1, -16)
 def PsyLift():
     d = 0.95
-    return verb(mix((tone(d, (0, 98), (1, 233), detune=0.02) * hump(d, 0.6), 0, 0.5), (tone(d, (0, 294), (1, 466), vib=0.03, rate=8, detune=0.012) * hump(d, 0.6), 0, 0.25), (air(d, (0, 260), (1, 1100), width=0.6) * hump(d, 0.6), 0, 0.6)), 0.7, 0.4)
+    return mix((real('alien', [(0, -0.5), (1, -0.8)], 1.05, d) * rasp(d, 28) * hump(d, 0.75), 0, 0.7), (drive(lp(tone(d, (0, 41), (1, 66), shape='saw', detune=0.05), 700), 4) * hump(d, 0.75), 0, 0.6), (grains(d, 22, lambda: pebble((260, 1500), 70), lambda: R.random() ** 0.7), 0, 0.6), (burn(d, (0, 240), (1, 900)) * hump(d, 0.8), 0, 0.4))
 
 
-@sound(2, -16)
-def PsyThrow(): return mix((air(0.42, (0, 350), (0.35, 1500), (1, 400), width=0.7) * hump(0.42, 0.3), 0, 1.2), (tone(0.35, (0, 420), (1, 110), detune=0.018) * decay(0.35, 9), 0, 0.5), (thud(0.2, 150, 62, 20), 0, 0.8))
+@sound(2, -14)
+def PsyThrow(): return mix((swipe(0.5, 0.75, 'whoosh2', 0.1), 0, 1.2), (snarl(0.35, [(0, 0.9), (1, 0.5)], 0.38, 33, 6) * decay(0.35, 7), 0, 0.5), (slam(0.35, 1.0), 0, 0.6))
 
 
-@sound(1, -20)
+@sound(1, -18)
 def SpearHum():
     d = 0.8
-    return verb(mix((modal(0.8, 1244, METAL, 6), 0, 0.3), (tone(d, (0, 622), (1, 932), vib=0.012, detune=0.005) * hump(d, 0.7), 0, 0.3), (air(d, (0, 2200), (1, 5000), width=0.4) * hump(d, 0.75), 0, 0.4)), 0.7, 0.4)
+    return mix((drive(modal(d, 610, METAL, 3) * rasp(d, 31), 3) * hump(d, 0.8), 0, 0.5), (grains(d, 26, lambda: modal(0.04, u(1200, 3600), METAL, 90) * u(0.2, 1), lambda: R.random() ** 0.6), 0, 0.6), (burn(d, (0, 700), (1, 3000), width=0.6) * hump(d, 0.9, 1.6, 1), 0, 0.6))
 
 
-@sound(3, -18)
-def SpearThrow(): return mix((air(0.22, (0, 2200), (0.35, 5600), (1, 1600), width=0.4) * hump(0.22, 0.3), 0, 1), (modal(0.25, u(1500, 1800), METAL, 22), 0.02, 0.25), (tone(0.2, (0, 1400), (1, 500)) * decay(0.2, 16), 0, 0.2))
+@sound(3, -15)
+def SpearThrow(): return mix((swipe(0.28, u(1.6, 1.9)), 0, 1.1), (crack(4, 0.03), 0.02, 0.6), (drive(modal(0.2, u(900, 1200), METAL, 30), 3), 0.03, 0.25), (thud(0.14, 150, 60, 25), 0.02, 0.8))
 
 
-@sound(1, -15)
+@sound(1, -14)
 def PsyGrip():
     d = 1.2
-    return verb(mix((tone(d, (0, 60), (0.2, 92), (1, 80), shape='saw', detune=0.03) * hump(d, 0.25, 1, 0.8), 0, 0.5), (tone(d, (0, 700), (0.2, 311), (1, 330), vib=0.04, rate=11, detune=0.02) * hump(d, 0.2, 1, 0.8), 0, 0.3), (air(d, (0, 2000), (0.2, 500), (1, 800), width=0.6) * hump(d, 0.2), 0, 0.6), (thud(0.25, 130, 45, 15), 0.05, 1)), 0.6, 0.3)
+    return mix((slam(0.45, 1.1), 0.02, 0.9), (snarl(d, [(0, 0.7), (0.2, 0.5), (1, 0.42)], 0.32, 23, 7, 0.9, 0.2, 3600) * hump(d, 0.15, 0.8, 0.8), 0, 0.8), (drive(lp(tone(d, (0, 50), (1, 43), shape='saw', detune=0.05), 600), 4) * hump(d, 0.2, 1, 0.8), 0, 0.5), (arc(d, 26, 1500) * hump(d, 0.25), 0, 0.3))
 
 
 @sound(1, -14)
@@ -625,32 +706,31 @@ def GripBreak(): return verb(mix((modal(0.8, 932, GLASS, 8), 0, 0.5), (click(0.0
 
 # ---------- 베르디아: 덩굴 ----------
 
-@sound(1, -18)
+@sound(2, -16)
 def ThornHiss():
     d = 0.6
-    return mix((air(d, (0, 2800), (0.7, 5200), (1, 3500), width=0.5) * hump(d, 0.6), 0, 0.8), (grains(d, 26, lambda: click(0.018, u(900, 2600), 260) * u(0.2, 1)), 0, 0.7), (tone(d, (0, 180), (1, 300), shape='tri', vib=0.03, rate=17) * hump(d, 0.7), 0, 0.25))
+    return mix((snarl(d, [(0, 0.8), (1, 1.25)], 0.3, 50, 5, 0.5, 0.7, 7500) * hump(d, 0.55, 0.8, 1), 0, 0.8), (shred(d, 26, (700, 3000)), 0, 0.7), (drive(air(d, (0, 2200), (0.7, 4200), (1, 2600), width=0.6) * rasp(d, 33), 3) * hump(d, 0.6), 0, 0.4))
 
 
-@sound(2, -15)
-def VineSlash(): return mix((air(0.26, (0, 900), (0.4, 4200), (1, 1200), width=0.5) * hump(0.26, 0.4), 0, 1.1), (grains(0.2, 14, lambda: click(0.012, u(2500, 6000), 420) * u(0.2, 1)), 0.06, 0.6), (modal(0.16, 640, (1, 1.8, 2.9), 40), 0.1, 0.25))
+@sound(3, -14)
+def VineSlash(): return mix((swipe(0.34, u(1.3, 1.5)), 0, 1.1), (crack(5, 0.035), 0.09, 0.9), (shred(0.18, 14, (900, 4200)), 0.08, 0.7), (thud(0.16, 150, 55, 22), 0.09, 0.9))
 
 
-@sound(2, -15)
-def VineCrack(): return mix((air(0.3, (0, 500), (0.8, 3800), (1, 2500), width=0.5) * hump(0.3, 0.85, 2, 1), 0, 0.8), (click(0.05, 3800, 130), 0.25, 1.6), (thud(0.12, 260, 90, 32), 0.25, 0.7), (air(0.2, (0, 3000), (1, 900)) * decay(0.2, 22), 0.25, 0.7))
+@sound(2, -13)
+def VineCrack(): return mix((swipe(0.36, 1.1, 'whoosh2', 0.1), 0, 0.8), (crack(8, 0.06), 0.24, 1.8), (slam(0.3, 0.8), 0.24, 0.9), (shred(0.14, 10), 0.25, 0.5))
 
 
-@sound(2, -19)
+@sound(2, -16)
 def ThornGrow():
-    # 흙을 가르고 줄기가 삐걱이며 솟는다
-    creak = tone(0.4, (0, u(120, 160)), (1, u(260, 330)), shape='saw', vib=0.06, rate=27)
-    return mix((lp(hp(creak, 300), 2200) * hump(0.4, 0.5), 0, 0.3), (grains(0.45, 22, lambda: pebble((500, 2200), 110)), 0, 0.8), (thud(0.16, 130, 60, 24), 0, 0.8), (air(0.35, (0, 1500), (1, 3500), width=0.6) * hump(0.35, 0.5), 0.03, 0.5))
+    # 흙을 가르고 뿌리가 뒤틀리며 솟는다
+    creak = drive(lp(hp(tone(0.4, (0, u(70, 90)), (1, u(130, 160)), shape='saw', vib=0.12, rate=23), 200), 1600) * rasp(0.4, 26, 0.9), 4)
+    return mix((slam(0.4, 1.0, 0.3), 0, 1), (creak * hump(0.4, 0.4), 0, 0.4), (shred(0.4, 18, (500, 2600)), 0.02, 0.8), (grains(0.45, 24, lambda: pebble((350, 1900), 95)), 0, 0.7))
 
 
-@sound(1, -15)
+@sound(2, -13)
 def MatriarchCry():
-    d = 1.1
-    f = [(0, 620, 1500, 3000), (0.35, 850, 1800, 3300), (1, 520, 1200, 2700)]
-    return verb(mix((voice(d, [(0, 310), (0.3, 540), (1, 240)], f, 0.45, 0.4, 2.2) * hump(d, 0.3), 0, 0.6), (voice(d, [(0, 208), (0.3, 361), (1, 160)], f, 0.7, 0.3, 2) * hump(d, 0.35), 0, 0.4)), 1.1, 0.45, 5000)
+    d = 1.4
+    return verb(mix((snarl(d, [(0, 0.85), (0.25, 1.3), (1, 0.7)], 0.3, 46, 5, 0.8, 0.5, 7000) * hump(d, 0.22, 0.7, 1), 0, 0.9), (snarl(d, [(0, 0.9), (0.25, 1.42), (1, 0.72)], 0.36, 31, 5, 0.3, 0.3, 7000) * hump(d, 0.28, 0.7, 1), 0.02, 0.5), (shred(0.7, 14, (600, 2400)), 0, 0.3)), 1.0, 0.35, 4500)
 
 
 # ---------- 디스트로이어 ----------
@@ -658,44 +738,43 @@ def MatriarchCry():
 @sound(1, -15)
 def BossCharge():
     d = 1.05
-    return verb(mix((tone(d, (0, 58), (1, 232), shape='saw', detune=0.012) * hump(d, 0.93), 0, 0.4), (tone(d, (0, 240), (1, 1480), detune=0.008) * hump(d, 0.95, 2), 0, 0.3), (air(d, (0, 500), (1, 5200), width=0.6) * hump(d, 0.95, 1.6), 0, 0.7)), 0.4, 0.2)
+    return mix((snarl(d, [(0, 0.38), (1, 0.72)], 0.3, 29, 6, 0.9, 0.2, 4000) * hump(d, 0.95, 1.2, 1), 0, 0.9), (burn(d, (0, 400), (1, 3600), k=4, width=0.7) * hump(d, 0.96, 1.8, 1), 0, 0.8), (arc(d, 60) * hump(d, 0.96, 2.2, 1), 0, 0.5), (drive(lp(tone(d, (0, 38), (1, 76), shape='saw', detune=0.04), 700), 4) * hump(d, 0.95), 0, 0.5))
 
 
-@sound(2, -15)
-def BossSwing(): return mix((air(0.36, (0, 420), (0.42, 2100), (1, 420), width=0.7) * hump(0.36, 0.42), 0, 1.2), *[(air(0.2, (0, 1800), (0.4, 4300), (1, 1600), width=0.3) * hump(0.2, 0.4), 0.06 + 0.02 * i, 0.4) for i in range(3)], (thud(0.18, 120, 55, 22), 0.13, 0.5))
+@sound(3, -12)
+def BossSwing(): return mix((swipe(0.48, u(0.8, 0.95)), 0, 1.2), (snarl(0.4, [(0, 0.72), (1, 0.46)], 0.38, 30, 7) * hump(0.4, 0.2, 0.7, 1.1), 0, 0.6), (shred(0.2, 18, (700, 3600)), 0.12, 0.7), (thud(0.25, 120, 42, 15), 0.13, 1.1))
 
 
-@sound(2, -12)
-def MeteorImpact(): return verb(mix((thud(0.9, 105, 27, 5.5), 0, 1.7), (drive(air(0.5, (0, 1900), (1, 160), width=1.2), 1.6) * decay(0.5, 8), 0, 1), (grains(1.0, 36, lambda: pebble((300, 2300), 60), lambda: R.random() ** 1.5), 0.04, 0.9)), 0.9, 0.3, 2200)
+@sound(2, -11)
+def MeteorImpact(): return verb(mix((slam(1.2, 1.5, 0.6), 0, 1.5), (burn(0.8, (0, 1600), (1, 130), k=4, width=1.3) * decay(0.8, 5), 0, 0.9), (grains(1.0, 40, lambda: pebble((260, 2300), 55), lambda: R.random() ** 1.5), 0.03, 0.9)), 0.8, 0.25, 2200)
 
 
-@sound(2, -20)
-def BossBullets(): return mix((tone(0.22, (0, 880), (1, 240), detune=0.014) * decay(0.22, 16), 0, 0.6), (tone(0.22, (0, 1320), (1, 330)) * decay(0.22, 20), 0.012, 0.3), (air(0.16, (0, 3800), (1, 900), width=0.7) * decay(0.16, 24), 0, 0.5), (thud(0.1, 200, 90, 36), 0, 0.5))
+@sound(3, -17)
+def BossBullets(): return mix((crack(4, 0.03), 0, 0.8), (burn(0.22, (0, 2400), (1, 500)) * decay(0.22, 17), 0, 1), (thud(0.16, 170, 55, 20), 0, 1.1), (snarl(0.2, [(0, 1.2), (1, 0.7)], 0.4, 50, 6) * decay(0.2, 13), 0, 0.35))
 
 
 @sound(1, -16)
-def BossVanish(): return verb(mix((air(0.5, (0, 500), (1, 6000), width=0.6) * hump(0.5, 0.85, 2, 1), 0, 0.9), (tone(0.5, (0, 130), (1, 1040), detune=0.015) * hump(0.5, 0.85, 2, 1), 0, 0.4), (thud(0.14, 90, 50, 28), 0.42, 0.8)), 0.6, 0.35)
+def BossVanish(): return verb(mix((real('alien', [(0, -0.6), (1, -1.3)], 1.0, 0.5) * hump(0.5, 0.85, 1.6, 1), 0, 0.7), (burn(0.5, (0, 400), (1, 3200)) * hump(0.5, 0.88, 2, 1), 0, 0.8), (slam(0.25, 1.0), 0.42, 0.8)), 0.5, 0.25)
 
 
-@sound(1, -14)
-def BossAppear(): return verb(mix((thud(0.5, 150, 36, 9), 0.1, 1.4), (air(0.5, (0, 5000), (1, 350), width=0.7) * hump(0.5, 0.2), 0, 0.9), (tone(0.5, (0, 900), (1, 70), detune=0.015) * hump(0.5, 0.18), 0, 0.5)), 0.7, 0.35)
+@sound(1, -13)
+def BossAppear(): return verb(mix((slam(0.7, 1.3), 0.08, 1.2), (snarl(0.7, [(0, 0.8), (1, 0.42)], 0.36, 27, 6, 0.9) * hump(0.7, 0.15, 0.8, 1.1), 0.04, 0.7), (burn(0.4, (0, 3000), (1, 300)) * hump(0.4, 0.2), 0, 0.6)), 0.6, 0.25, 3000)
 
 
 @sound(2, -14)
 def BossPain():
-    d = 0.8
-    return verb(voice(d, [(0, 110), (0.2, 190), (1, 62)], [(0, 520, 1100, 2500), (0.25, 820, 1500, 2900), (1, 380, 800, 2100)], 0.9, 0.5, 3.2) * hump(d, 0.18, 0.8, 1.1), 0.8, 0.35)
+    d = 0.9
+    return verb(snarl(d, [(0, 0.8), (0.12, u(1.0, 1.1)), (1, 0.45)], 0.36, 36, 6, 0.9, 0.3) * hump(d, 0.12, 0.7, 1.1), 0.7, 0.25)
 
 
 @sound(1, -12)
 def BossDeath():
     d = 2.4
-    f = [(0, 480, 1050, 2500), (0.2, 780, 1450, 2900), (0.6, 520, 1000, 2400), (1, 260, 620, 1800)]
-    return verb(mix((voice(d, [(0, 120), (0.15, 205), (0.5, 120), (1, 34)], f, 0.95, 0.5, 3.4) * hump(d, 0.14, 0.8, 1), 0, 0.8), (tone(d, (0, 520), (1, 34), detune=0.02) * hump(d, 0.1), 0, 0.35), (thud(1.0, 90, 26, 4.5), 1.7, 1.3), (grains(1.2, 40, lambda: pebble((400, 4200), 60), lambda: R.random() ** 1.6), 1.7, 0.6)), 1.5, 0.4, 3500)
+    return verb(mix((snarl(d, [(0, 0.7), (0.12, 0.95), (0.5, 0.55), (1, 0.22)], 0.32, 27, 7, 1.0, 0.25, 4500) * hump(d, 0.1, 0.7, 1), 0, 1), (slam(1.1, 1.4), 1.7, 1.1), (grains(1.2, 40, lambda: pebble((300, 3200), 60), lambda: R.random() ** 1.6), 1.7, 0.6)), 1.2, 0.3, 3000)
 
 
-@sound(2, -17)
-def OrbBurst(): return mix((thud(0.3, 170, 48, 14), 0, 1.1), (tone(0.34, (0, 1100), (1, 180), detune=0.02) * decay(0.34, 11), 0, 0.5), (air(0.26, (0, 4200), (1, 500), width=0.9) * decay(0.26, 16), 0, 0.8))
+@sound(3, -15)
+def OrbBurst(): return mix((slam(0.45, 0.95), 0, 1), (burn(0.36, (0, 2800), (1, 350)) * decay(0.36, 11), 0, 0.9), (arc(0.25, 70) * decay(0.25, 12), 0.01, 0.4))
 
 
 # ---------- 시간 ----------

@@ -71,7 +71,6 @@ public class ThirdPersonCamera : MonoBehaviour
     private float _squeeze;           // 등 뒤가 막혀 뒤로 못 물러나는 정도 0~1
     private int _wallMask;            // 카메라를 막는 것들(적의 몸은 뺀다)
     private bool _bodyHidden;
-    private float _near;
     private Camera _cam;
     private ArenaWall _arena;   // 맵 경계 — 카메라가 이 밖으로 나가지 않게 한다
     private bool _isAiming;
@@ -218,8 +217,7 @@ public class ThirdPersonCamera : MonoBehaviour
         foreach (string layer in new[] { BossHitbox.BodyLayer, BossHitbox.HitboxLayer })
             if (LayerMask.NameToLayer(layer) >= 0) _wallMask &= ~(1 << LayerMask.NameToLayer(layer));
         // 근평면이 몸보다 멀면 벽 앞에서 당겨졌을 때 캐릭터가 통째로 잘려 나간다
-        _near = _cam != null ? Mathf.Min(_cam.nearClipPlane, normalDistance * 0.045f) : 0.01f;
-        if (_cam != null) _cam.nearClipPlane = _near;
+        if (_cam != null) _cam.nearClipPlane = Mathf.Min(_cam.nearClipPlane, normalDistance * 0.045f);
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -272,12 +270,11 @@ public class ThirdPersonCamera : MonoBehaviour
         // 등 뒤가 벽이면 뒤로 물러나는 대신 위로 올라가 내려다본다 — 캐릭터가 늘 화면에 남도록.
         // 조준 중에는 겨눈 방향이 바뀌면 안 되므로 조금 올라가기만 한다.
         float room = ArmClearance(pivot, -(rotation * Vector3.forward), _currentDistance);
-        var level = PlanetLevel.Current;   // 행성의 실내는 벽 너머에서 들여다볼 수 있어 올라갈 필요가 없다
-        float tight = level != null ? 0f : (1f - Mathf.InverseLerp(0.18f, 0.62f, room / Mathf.Max(1e-4f, _currentDistance))) * (1f - overview);
+        float tight = (1f - Mathf.InverseLerp(0.18f, 0.62f, room / Mathf.Max(1e-4f, _currentDistance))) * (1f - overview);
         _squeeze = Mathf.Lerp(_squeeze, tight, 1f - Mathf.Exp(-(tight > _squeeze ? 14f : 5f) * Time.deltaTime));
         if (_squeeze > 0.001f)
         {
-            if (!_isAiming) rotation = Quaternion.Euler(Mathf.Max(_pitch, Mathf.Lerp(_pitch, 58f, _squeeze)) + _recoilPitch, _yaw + _recoilYaw, roll);
+            if (!_isAiming) rotation = Quaternion.Euler(Mathf.Max(_pitch, Mathf.Lerp(_pitch, 56f, _squeeze)) + _recoilPitch, _yaw + _recoilYaw, roll);
             pivot = CastClamp(pivot, pivot + Vector3.up * (normalDistance * (_isAiming ? 0.12f : 0.3f) * _squeeze));
         }
 
@@ -296,7 +293,7 @@ public class ThirdPersonCamera : MonoBehaviour
         float clear = ArmClearance(pivotWithShoulder, armDir, _currentDistance);
         if (_armLength < 0f || clear < _armLength) _armLength = clear;
         else _armLength = Mathf.Lerp(_armLength, clear, 1f - Mathf.Exp(-armRecoverSpeed * Time.deltaTime));
-        Vector3 desiredPos = pivotWithShoulder + armDir * (level != null ? Mathf.Max(_armLength, _currentDistance * (_isAiming ? 0.8f : 0.62f)) : _armLength);
+        Vector3 desiredPos = pivotWithShoulder + armDir * _armLength;
 
         // 맵(아레나 벽) 밖으로 나가면 넘어간 만큼 캐릭터 쪽으로 당긴다.
         // 복도 끝이 트여 있거나 모델에 틈이 있으면 위의 충돌 검사로는 막을 면이 없다.
@@ -304,14 +301,14 @@ public class ThirdPersonCamera : MonoBehaviour
         // 내려다보는 동안에는 벽 밖의 허공까지 물러나도 된다 — 벽에 등을 대도 탄막이 보여야 한다
         if (_overviewWeight <= 0f) desiredPos = KeepInsideArena(pivot, desiredPos);
 
-        // 흔들림은 화면 기준(카메라 로컬)으로 더한다 — 벽 보정 이후라 카메라가 벽을 뚫지 않는다
+        // 흔들림은 화면 기준(카메라 로컬)으로 더하되, 벽에 붙어 있을 때 벽을 넘지 않게 거기서 멈춘다
         if (_shakeAmp > 0.001f)
         {
             float amp = _shakeAmp * shakeScale;
             float time = Time.unscaledTime * shakeFrequency;
             float nx = (Mathf.PerlinNoise(_noiseSeed, time) - 0.5f) * 2f;
             float ny = (Mathf.PerlinNoise(_noiseSeed + 17.3f, time) - 0.5f) * 2f;
-            desiredPos += rotation * new Vector3(nx, ny, 0f) * (amp * normalDistance);
+            desiredPos = CastClamp(desiredPos, desiredPos + rotation * new Vector3(nx, ny, 0f) * (amp * normalDistance));
         }
 
         // 컷신: 계산이 끝난 플레이어 시점 포즈 위에 '대상을 도는 시점'을 섞는다.
@@ -339,21 +336,17 @@ public class ThirdPersonCamera : MonoBehaviour
             Quaternion cineRot = Quaternion.LookRotation((look - cinePos).sqrMagnitude > 1e-6f
                 ? (look - cinePos).normalized : rotation * Vector3.forward);
 
-            desiredPos = Vector3.Lerp(desiredPos, cinePos, _focusWeight);
-            rotation = Quaternion.Slerp(rotation, cineRot, _focusWeight);
+            // 다른 방에 있는 것을 비출 때는 벽을 뚫고 날아가지 않고 화면을 바로 바꾼다
+            var level = PlanetLevel.Current;
+            float blend = level != null && level.RoomAt(desiredPos) != level.RoomAt(cinePos) ? Mathf.Round(_focusWeight) : _focusWeight;
+            desiredPos = Vector3.Lerp(desiredPos, cinePos, blend);
+            rotation = Quaternion.Slerp(rotation, cineRot, blend);
             desiredPos = KeepInsideArena(look, desiredPos);
         }
 
         transform.position = desiredPos;
         transform.rotation = rotation;
         HideBodyIfInside();
-
-        // 벽 너머에 있으면 그 벽과 옆방을 감추고, 근평면을 등 뒤까지 당겨 사이에 낀 소품을 걷어 낸다.
-        // 조준선은 근평면에서 출발하므로 벽에 걸리지 않고 방 안을 겨눈다.
-        if (_cam == null) return;
-        float enter = level != null && !(_focusWeight > 0.001f && _focus != null) ? level.CutAway(desiredPos, rotation * Vector3.forward, target.position) : 0f;
-        float depth = Vector3.Dot(pivot - desiredPos, rotation * Vector3.forward);
-        _cam.nearClipPlane = enter > 0f ? Mathf.Clamp(enter + normalDistance * 0.02f, Mathf.Max(_near, depth - normalDistance * 0.13f), Mathf.Max(_near, depth - normalDistance * 0.07f)) : _near;
     }
 
     /// <summary>그래도 카메라가 몸속에 들어갈 만큼 가까우면(구석에서 조준) 몸은 그림자만 남긴다 — 머리 속이 화면을 채우지 않게.</summary>

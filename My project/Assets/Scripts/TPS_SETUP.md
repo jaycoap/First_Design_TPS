@@ -445,6 +445,10 @@ Animator가 없어도 이동/조준/발사는 정상 동작한다.
 `python -X utf8 make_sfx.py`로 전부, `make_sfx.py Step Door`처럼 이름을 주면 그것만 다시 굽는다(numpy, scipy 필요).
 함수 이름이 `Sfx` 종류의 이름이고, `@sound(변주 수, 세기 dB)`로 변주와 크기를 정한다.
 
+적의 공격음은 `Tools/src`의 녹음(위 표의 괴물 울음·휘두르는 바람·폭음을 옮긴 것)을 `real()`로 늦추고 찢어 뼈대로 쓴다.
+`snarl`=으르렁거림, `swipe`=휘두름, `slam`=바닥 충격, `shred`=찢김, `burn`=불꽃·광선, `arc`=전기.
+음정이 미끄러지는 맑은 전자음(`tone`)을 앞세우면 오락실 소리처럼 들리므로 적의 공격에는 쓰지 않는다.
+
 | 묶음 | 예 |
 |---|---|
 | 발·몸 | 바닥별 발소리(`Footsteps.Ground`: 금속·풀·바위·얼음), 점프, 착지, 구르기, 피격 |
@@ -1065,7 +1069,7 @@ PlayerPrefs에 저장돼 다음 실행에도 유지되고, 게임 시작 때(타
 | `EtherLurker` / `EtherCrawler` / `EtherDrone` / `EtherWarden` | 일반 몬스터. 작업자는 행성마다 다른 모델(`Planets/ether_lurker_<행성>`)이고, 나머지는 흰 발광으로 구워 `EnemyModel.Glow`로 행성 색을 입힌다. 작업자의 다리를 쏘면 1.6초 동안 느려진다 |
 | `GroundRing.cs`의 `Danger` | 공격 예고의 색(붉은 바닥·주황 채움·밝은 테두리). 예고 장판 셰이더 `BossTelegraph`는 바닥을 어둡게 누른 뒤(`_Backing`) 빛을 더한다 |
 | `PlanetLevel.NextStep` / `Walkable` | 적이 다른 방의 플레이어를 쫓는 길과 문 통과. 잠기거나 봉쇄된 문과 구덩이 방은 지나지 않는다 |
-| `PlanetLevel.CutAway` | 벽에 등을 댔을 때 카메라가 벽 너머에서 방 안을 보게 하고, 그 벽의 장식과 옆방을 감춘다. 행성이 아닌 맵에서는 `ThirdPersonCamera`가 위로 올라가 내려다본다 |
+| `ThirdPersonCamera` | 카메라는 어느 맵에서나 벽 안쪽에만 머문다. 등 뒤가 막히면 위로 올라가 내려다본다(v1.6.2에서 행성만 벽 너머로 물러나던 방식을 없앴다 — 통로에서 옆방이 비쳤다) |
 | `PlanetLevel.Beams` / `Furnish` | 행성마다 다른 천장 구조와 건축 조각(`Planets/arch_<행성>.glb` — `WallBay_0~2`, `Column`, `Arch`, `Hang_0~1`, `Landmark`) |
 | `GuideBook.cs` / `GuideView.cs` | 게임 안내 책. 일시정지 메뉴와 타이틀의 '게임 안내'에서 언제든(플레이 중 안내는 1.5.0부터 `Coach`가 맡는다). 그림은 `Resources/Guide/guide_<항목>`. 새 게임을 시작하면 본 기록이 지워진다 |
 
