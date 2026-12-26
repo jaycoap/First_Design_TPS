@@ -11,7 +11,7 @@ using UnityEngine.UI;
 /// PlayerStats와 PlayerShooter를 찾아 매 프레임 값을 반영한다.
 /// (한글 글리프가 내장 폰트에 없어 라벨은 영문 약어를 쓴다)
 /// </summary>
-public class HudUI : MonoBehaviour
+public partial class HudUI : MonoBehaviour
 {
     private PlayerStats _stats;
     private PlayerShooter _shooter;
@@ -150,12 +150,23 @@ public class HudUI : MonoBehaviour
         UpdateStory();
         UpdateAbilities();
         UpdateGameOver();
+        UpdatePlanetHud();
 
         // 보스 체력: 살아있는 보스가 씬에 있을 때만 상단 중앙에 표시
         var boss = BossController.Active;
         bool showBoss = boss != null && !boss.IsDead && !boss.IntroPlaying; // 등장 컷신 전엔 숨긴다
         if (_bossRoot != null && _bossRoot.activeSelf != showBoss) _bossRoot.SetActive(showBoss);
         if (showBoss) UpdateBar(_boss, boss.Health, boss.MaxHealth);
+
+        // 행성의 하수인도 같은 자리에 같은 막대로 보여 준다(보스와 한 씬에 있을 일은 없다)
+        var minion = MinionBoss.Active;
+        if (minion != null && !showBoss)
+        {
+            bool show = !minion.IsDead && !UpgradeMenu.Open;
+            if (_bossRoot.activeSelf != show) _bossRoot.SetActive(show);
+            _bossLabel.text = Spaced(minion.Title);
+            UpdateBar(_boss, minion.Health, minion.FullHealth);
+        }
 
         // 분신 처형 경고: 남은 시간이 줄어드는 동안 진짜를 찾아 협공·사격을 퍼부어야 한다
         // 최종전의 '시간 되돌림'도 같은 자리에 같은 모양으로 알린다(막대 = 끊을 수 있는 남은 시간)
@@ -435,6 +446,7 @@ public class HudUI : MonoBehaviour
         BuildTutorial(canvas.transform);
         BuildStory(canvas.transform);
         BuildBossBar(canvas.transform);
+        BuildPlanetHud(canvas.transform, combat);
         BuildJudgmentWarning(canvas.transform);
         BuildGameOver(canvas.transform);
     }
@@ -745,7 +757,7 @@ public class HudUI : MonoBehaviour
         var tagRt = tag.rectTransform;
         tagRt.anchorMin = tagRt.anchorMax = tagRt.pivot = new Vector2(0f, 1f);
         tagRt.anchoredPosition = new Vector2(32f, -12f);   // 귀퉁이 꺾쇠를 비켜 간다
-        tagRt.sizeDelta = new Vector2(200f, 18f);
+        tagRt.sizeDelta = new Vector2(280f, 18f);
 
         _tutorialStep = MakeText(root.transform, "StepNo", 13, FontStyle.Bold, TextAnchor.UpperRight);
         _tutorialStep.color = new Color(accent.r, accent.g, accent.b, 0.8f);
@@ -836,7 +848,8 @@ public class HudUI : MonoBehaviour
         if (!show) return;
 
         ch.GetStepText(_korean, out string title, out string body);
-        _tutorialTag.text = Spaced(_korean ? "추적 임무" : "PURSUIT");
+        _tutorialTag.text = ch is PlanetController planet ? planet.PlanetName + (_korean ? "   V 길 안내" : "   V SHOW WAY")
+                                                          : Spaced(_korean ? "추적 임무" : "PURSUIT");
         _tutorialTitle.text = title;
         _tutorialBody.text = body;
         _tutorialStep.text = $"{ch.StepNumber} / {ch.StepTotal}";
@@ -1127,6 +1140,7 @@ public class HudUI : MonoBehaviour
 
         // 이름표는 막대 위로 나가므로 껍데기(root)에 단다 — 몸통에 달면 마스크에 잘린다
         var label = MakeText(root.transform, "Label", 24, FontStyle.Bold, TextAnchor.LowerCenter);
+        _bossLabel = label;
         label.text = Spaced(FindFirstObjectByType<ChapterController>()?.BossName ?? "DESTROYER");   // 행성을 파괴한 존재 — 스토리상 이름(디스트로이어)
         label.color = new Color(1f, 0.9f, 1f);
         var labRt = label.rectTransform;

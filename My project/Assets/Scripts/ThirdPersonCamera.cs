@@ -68,6 +68,10 @@ public class ThirdPersonCamera : MonoBehaviour
     private float _currentDistance;
     private float _armLength = -1f;   // 벽 보정이 반영된 실제 카메라 거리(-1 = 아직 없음)
     private Vector2 _currentShoulder;
+    private float _squeeze;           // 등 뒤가 막혀 뒤로 못 물러나는 정도 0~1
+    private int _wallMask;            // 카메라를 막는 것들(적의 몸은 뺀다)
+    private bool _bodyHidden;
+    private float _near;
     private Camera _cam;
     private ArenaWall _arena;   // 맵 경계 — 카메라가 이 밖으로 나가지 않게 한다
     private bool _isAiming;
@@ -112,6 +116,11 @@ public class ThirdPersonCamera : MonoBehaviour
 
     /// <summary>다른 스크립트(발사/이동)에서 현재 카메라 조준 여부와 방향을 참조.</summary>
     public bool IsAiming => _isAiming;
+
+    /// <summary>탄막을 읽을 수 있게 시점을 높이고 물린다(최종전 후반).</summary>
+    public bool Overview { get; set; }
+    private float _overviewWeight;
+
     public float Yaw => _yaw;
     public float Pitch => _pitch;
 
@@ -203,6 +212,14 @@ public class ThirdPersonCamera : MonoBehaviour
 
         _noiseSeed = Random.value * 100f;
 
+        // 적이 등 뒤에 붙었다고 화면이 확 당겨지지 않게, 적의 몸은 벽으로 치지 않는다
+        _wallMask = collisionMask;
+        foreach (string layer in new[] { BossHitbox.BodyLayer, BossHitbox.HitboxLayer })
+            if (LayerMask.NameToLayer(layer) >= 0) _wallMask &= ~(1 << LayerMask.NameToLayer(layer));
+        // 근평면이 몸보다 멀면 벽 앞에서 당겨졌을 때 캐릭터가 통째로 잘려 나간다
+        _near = _cam != null ? Mathf.Min(_cam.nearClipPlane, normalDistance * 0.045f) : 0.01f;
+        if (_cam != null) _cam.nearClipPlane = _near;
+
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
@@ -231,9 +248,11 @@ public class ThirdPersonCamera : MonoBehaviour
 
         // 상태별 목표값으로 부드럽게 보간
         float t = 1f - Mathf.Exp(-transitionSpeed * Time.deltaTime);
-        float targetDist = _isAiming ? aimDistance : normalDistance;
+        _overviewWeight = Mathf.MoveTowards(_overviewWeight, Overview ? 1f : 0f, Time.deltaTime);
+        float overview = Mathf.SmoothStep(0f, 1f, _overviewWeight);
+        float targetDist = (_isAiming ? Mathf.Lerp(aimDistance, normalDistance, 0.75f * overview) : normalDistance) * (1f + 0.65f * overview);
         Vector2 targetShoulder = _isAiming ? aimShoulder : normalShoulder;
-        float targetFov = _isAiming ? aimFov : normalFov;
+        float targetFov = _isAiming ? Mathf.Lerp(aimFov, normalFov, 0.7f * overview) : normalFov;
 
         // 시간역행 연출: 물러나며 시야가 열린다(평상시엔 _rewindWeight=0이라 아무 영향 없음)
         targetDist *= Mathf.Lerp(1f, rewindDistanceMul, _rewindWeight);
@@ -247,10 +266,22 @@ public class ThirdPersonCamera : MonoBehaviour
         // 롤(기울기): 역행 연출 + 임펄스 / 피치·요에는 사격 반동을 더한다
         float roll = rewindRoll * _rewindWeight + _rollKick;
         Quaternion rotation = Quaternion.Euler(_pitch + _recoilPitch, _yaw + _recoilYaw, roll);
-        Vector3 pivot = target.position + Vector3.up * pivotHeight;
+        Vector3 pivot = target.position + Vector3.up * (pivotHeight * (1f + 0.75f * overview));
+
+        // 등 뒤가 벽이면 뒤로 물러나는 대신 위로 올라가 내려다본다 — 캐릭터가 늘 화면에 남도록.
+        // 조준 중에는 겨눈 방향이 바뀌면 안 되므로 조금 올라가기만 한다.
+        float room = ArmClearance(pivot, -(rotation * Vector3.forward), _currentDistance);
+        var level = PlanetLevel.Current;   // 행성의 실내는 벽 너머에서 들여다볼 수 있어 올라갈 필요가 없다
+        float tight = level != null ? 0f : (1f - Mathf.InverseLerp(0.18f, 0.62f, room / Mathf.Max(1e-4f, _currentDistance))) * (1f - overview);
+        _squeeze = Mathf.Lerp(_squeeze, tight, 1f - Mathf.Exp(-(tight > _squeeze ? 14f : 5f) * Time.deltaTime));
+        if (_squeeze > 0.001f)
+        {
+            if (!_isAiming) rotation = Quaternion.Euler(Mathf.Max(_pitch, Mathf.Lerp(_pitch, 58f, _squeeze)) + _recoilPitch, _yaw + _recoilYaw, roll);
+            pivot = CastClamp(pivot, pivot + Vector3.up * (normalDistance * (_isAiming ? 0.12f : 0.3f) * _squeeze));
+        }
 
         // 어깨 오프셋을 카메라 회전 기준으로 적용
-        Vector3 shoulderOffset = rotation * new Vector3(_currentShoulder.x, _currentShoulder.y, 0f);
+        Vector3 shoulderOffset = rotation * new Vector3(_currentShoulder.x * (_isAiming ? 1f : 1f - 0.6f * _squeeze), _currentShoulder.y, 0f);
         Vector3 pivotWithShoulder = pivot + shoulderOffset;
 
         // 어깨 쪽으로 옮기는 구간도 벽에 막히면 거기서 멈춘다.
@@ -264,12 +295,13 @@ public class ThirdPersonCamera : MonoBehaviour
         float clear = ArmClearance(pivotWithShoulder, armDir, _currentDistance);
         if (_armLength < 0f || clear < _armLength) _armLength = clear;
         else _armLength = Mathf.Lerp(_armLength, clear, 1f - Mathf.Exp(-armRecoverSpeed * Time.deltaTime));
-        Vector3 desiredPos = pivotWithShoulder + armDir * _armLength;
+        Vector3 desiredPos = pivotWithShoulder + armDir * (level != null ? Mathf.Max(_armLength, _currentDistance * (_isAiming ? 0.8f : 0.62f)) : _armLength);
 
         // 맵(아레나 벽) 밖으로 나가면 넘어간 만큼 캐릭터 쪽으로 당긴다.
         // 복도 끝이 트여 있거나 모델에 틈이 있으면 위의 충돌 검사로는 막을 면이 없다.
         // (아레나 벽 자체는 총알·카메라를 막지 않도록 충돌 마스크에서 빼 두었으므로 여기서 따로 본다)
-        desiredPos = KeepInsideArena(pivot, desiredPos);
+        // 내려다보는 동안에는 벽 밖의 허공까지 물러나도 된다 — 벽에 등을 대도 탄막이 보여야 한다
+        if (_overviewWeight <= 0f) desiredPos = KeepInsideArena(pivot, desiredPos);
 
         // 흔들림은 화면 기준(카메라 로컬)으로 더한다 — 벽 보정 이후라 카메라가 벽을 뚫지 않는다
         if (_shakeAmp > 0.001f)
@@ -313,6 +345,29 @@ public class ThirdPersonCamera : MonoBehaviour
 
         transform.position = desiredPos;
         transform.rotation = rotation;
+        HideBodyIfInside();
+
+        // 벽 너머에 있으면 그 벽과 옆방을 감추고, 근평면을 등 뒤까지 당겨 사이에 낀 소품을 걷어 낸다.
+        // 조준선은 근평면에서 출발하므로 벽에 걸리지 않고 방 안을 겨눈다.
+        if (_cam == null) return;
+        float enter = level != null ? level.CutAway(desiredPos, rotation * Vector3.forward, target.position) : 0f;
+        float depth = Vector3.Dot(pivot - desiredPos, rotation * Vector3.forward);
+        _cam.nearClipPlane = enter > 0f ? Mathf.Clamp(enter + normalDistance * 0.02f, Mathf.Max(_near, depth - normalDistance * 0.13f), Mathf.Max(_near, depth - normalDistance * 0.07f)) : _near;
+    }
+
+    /// <summary>그래도 카메라가 몸속에 들어갈 만큼 가까우면(구석에서 조준) 몸은 그림자만 남긴다 — 머리 속이 화면을 채우지 않게.</summary>
+    private void HideBodyIfInside()
+    {
+        Vector3 d = transform.position - target.position;
+        float height = pivotHeight * 1.2f, near = normalDistance * 0.11f;
+        float up = Mathf.Clamp(d.y, 0f, height);
+        bool hide = (d - Vector3.up * up).sqrMagnitude < near * near;
+        if (hide == _bodyHidden) return;
+        _bodyHidden = hide;
+        var renderers = BodyOf(target).GetComponentsInChildren<Renderer>(true);
+        foreach (var r in renderers)
+            if (r is SkinnedMeshRenderer || r is MeshRenderer)
+                r.shadowCastingMode = hide ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
     }
 
     /// <summary>from → to 사이에 벽이 있으면 그 앞에서 멈춘 지점을, 없으면 to를 돌려준다.</summary>
@@ -337,7 +392,7 @@ public class ThirdPersonCamera : MonoBehaviour
     {
         float r = ProbeRadius(from, ignore);
         if (r <= 0f) return 0f;
-        return Physics.SphereCast(from, r, dir, out RaycastHit hit, len, collisionMask, QueryTriggerInteraction.Ignore)
+        return Physics.SphereCast(from, r, dir, out RaycastHit hit, len, _wallMask, QueryTriggerInteraction.Ignore)
             ? hit.distance
             : len;
     }
@@ -363,7 +418,7 @@ public class ThirdPersonCamera : MonoBehaviour
     /// <summary>p의 반지름 r 구체가 벽(플레이어 자신·ignore·트리거 제외)과 겹치는가.</summary>
     private bool Embedded(Vector3 p, float r, Transform ignore)
     {
-        int n = Physics.OverlapSphereNonAlloc(p, r, _overlaps, collisionMask, QueryTriggerInteraction.Ignore);
+        int n = Physics.OverlapSphereNonAlloc(p, r, _overlaps, _wallMask, QueryTriggerInteraction.Ignore);
         // root가 아니라 캐릭터 본체(CharacterController가 붙은 오브젝트) 기준 — 플레이어가 맵 오브젝트
         // 아래에 들어가 있으면 root는 맵 전체라, 벽까지 '내 몸'으로 쳐서 무시해 버린다.
         Transform self = BodyOf(target);

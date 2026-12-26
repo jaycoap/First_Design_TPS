@@ -81,6 +81,8 @@ public class TutorialController : MonoBehaviour
 
     private void Update()
     {
+        if (GuideView.Open || (_step == Step.Move && Time.timeSinceLevelLoad > 1f && GuideView.TryShow("move"))) return;   // 안내를 읽는 동안에는 ESC도 안내만 닫는다
+
         // 건너뛰기. 조작을 이미 아는 사람과 보스를 반복해서 시험해야 하는 개발 중에는
         // 매번 전 과정을 다시 밟는 것이 그대로 낭비다.
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -195,6 +197,7 @@ public class TutorialController : MonoBehaviour
                 SpawnTarget(100000f);
                 GrantTimeForce();
                 _supportBase = TimeShiftController.SupportSession;
+                GuideView.TryShow("time");
                 break;
 
             case Step.Rewind:

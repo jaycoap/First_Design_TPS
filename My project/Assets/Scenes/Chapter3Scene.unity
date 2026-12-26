@@ -1992,7 +1992,7 @@ PrefabInstance:
       objectReference: {fileID: 839762385}
     - target: {fileID: 5997300376641108817, guid: 3f2013c6838564444b6a37e6cf04e3e6, type: 3}
       propertyPath: maxHealth
-      value: 3000
+      value: 5200
       objectReference: {fileID: 0}
     - target: {fileID: 5997300376641108817, guid: 3f2013c6838564444b6a37e6cf04e3e6, type: 3}
       propertyPath: eyeGlowOffset.y
@@ -2003,8 +2003,12 @@ PrefabInstance:
       value: 0.095
       objectReference: {fileID: 0}
     - target: {fileID: 5997300376641108817, guid: 3f2013c6838564444b6a37e6cf04e3e6, type: 3}
+      propertyPath: barrageHealthRatio
+      value: 0.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 5997300376641108817, guid: 3f2013c6838564444b6a37e6cf04e3e6, type: 3}
       propertyPath: reversalHealthRatio
-      value: 0.6
+      value: 0.35
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

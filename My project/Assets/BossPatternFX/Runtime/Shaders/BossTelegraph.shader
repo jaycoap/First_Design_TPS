@@ -27,8 +27,9 @@ Shader "BossFX/Telegraph"
         _ColorBase       ("기본 색", Color) = (0.35, 0.12, 0.75, 1)
         _ColorHot        ("위험 색", Color) = (1.0, 0.18, 0.35, 1)
         _ColorEdge       ("테두리 색", Color) = (0.85, 0.55, 1.0, 1)
-        _BaseAlpha       ("기본 알파", Range(0,2)) = 0.18
-        _EdgeWidth       ("테두리 두께", Range(0.001,0.3)) = 0.035
+        _BaseAlpha       ("기본 알파", Range(0,2)) = 0.3
+        _Backing         ("바닥을 누르는 정도", Range(0,1)) = 0.6
+        _EdgeWidth       ("테두리 두께", Range(0.001,0.3)) = 0.03
         _EdgeIntensity   ("테두리 세기", Range(0,8)) = 2.2
         _Intensity       ("전체 세기", Range(0,8)) = 1.0
         _Opacity         ("페이드(등장/소멸)", Range(0,1)) = 1.0
@@ -56,7 +57,7 @@ Shader "BossFX/Telegraph"
             "IgnoreProjector" = "True"
         }
 
-        Blend SrcAlpha One          // 가산 합성 — 어두운 바닥에서 발광하듯 보입니다
+        Blend One OneMinusSrcAlpha  // 바닥을 _Backing만큼 어둡게 누른 뒤 빛을 더한다 — 밝거나 색이 비슷한 바닥에서도 읽힌다
         ZWrite Off
         ZTest LEqual
         Cull Off
@@ -92,6 +93,7 @@ Shader "BossFX/Telegraph"
                 float  _Fill;
                 float  _FillAlpha;
                 float  _BaseAlpha;
+                float  _Backing;
                 float  _EdgeWidth;
                 float  _EdgeIntensity;
                 float  _Intensity;
@@ -171,7 +173,8 @@ Shader "BossFX/Telegraph"
                 a += front * inside * 1.5;
                 a *= pulse * _Intensity * _Opacity;
 
-                return half4(col, max(a, 0.0));
+                a = max(a, 0.0);
+                return half4(col * a, saturate(inside * _Backing * _Opacity));
             }
             ENDHLSL
         }

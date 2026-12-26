@@ -32,7 +32,7 @@ public static partial class GameFlowSceneSetup
 
         var flow = GameObject.Find("GameFlow");
         if (flow == null) flow = new GameObject("GameFlow");
-        SetNextScene(GetOrAdd<Chapter2Opening>(flow), Chapter2ScenePath);
+        SetNextScene(GetOrAdd<Chapter2Opening>(flow), PlanetScenePath(PlanetInfo.All[0]));
 
         // HUD(대사창)는 게임을 켤 때 첫 씬에서만 자동으로 생기므로 씬에 직접 둔다
         if (Object.FindFirstObjectByType<HudUI>() == null) new GameObject("GameHUD").AddComponent<HudUI>();
@@ -86,7 +86,7 @@ public static partial class GameFlowSceneSetup
     private static void SetupEcho(BossController boss)
     {
         var so = new SerializedObject(boss);
-        so.FindProperty("maxHealth").floatValue = 1400f;
+        so.FindProperty("maxHealth").floatValue = EchoHealth;
         so.FindProperty("stage2HealthRatio").floatValue = 1f;
         so.FindProperty("stage3HealthRatio").floatValue = 0.45f;
         so.FindProperty("judgmentHealthRatio").floatValue = 0f;

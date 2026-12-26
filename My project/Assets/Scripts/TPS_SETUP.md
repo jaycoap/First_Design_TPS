@@ -980,7 +980,7 @@ PlayerPrefs에 저장돼 다음 실행에도 유지되고, 게임 시작 때(타
 ## 빌드 정보 (이름·버전·아이콘)
 
 `Scripts/Editor/BuildInfoSetup.cs`의 상수에서 정한다 — 제품 이름 **Chrono Break**, 회사 **Jaycoap**,
-버전 **1.2.0**, 아이콘 `Assets/Icon/ChronoBreak_Icon.png` — 픽셀 단위로 빛을 계산해 그린 사실풍 그림:
+버전 **1.4.0**, 아이콘 `Assets/Icon/ChronoBreak_Icon.png` — 픽셀 단위로 빛을 계산해 그린 사실풍 그림:
 두 쪽으로 갈라진 푸른 폭풍 행성(ALPHAZIA-1)과
 그 틈에서 빛나는 에테르 핵(단면은 지각 → 마그마 → 핵 층), 갈라진 곳 주변의 용암 균열, 음영 입힌 파편,
 성운·별 배경과 블룸, 바깥의 가는 홀로그램 되감기 링(관리자의 시간 되돌리기).
@@ -1006,3 +1006,40 @@ PlayerPrefs에 저장돼 다음 실행에도 유지되고, 게임 시작 때(타
 
 **Tools/TPS/Windows 빌드 만들기** (`Editor/GameBuild.cs`) → `My project/Builds/ChronoBreak_v버전/Chrono Break.exe`.
 폴더째로 옮겨야 실행된다. `Builds/`는 git에 올라가지 않는다.
+빌드는 DirectX 11을 먼저 쓴다 — 12에서는 오래 싸운 뒤 끌 때 가끔 `D3D12Core.dll`에서 비정상 종료했다.
+
+## 여섯 행성 (2장 ~ 6장)
+
+흐름: 1장 ALPHAZIA-1 → 2장 ECHO-7(하역 갑판 → 중계실) → 3장 VERDIA-3 → 4장 IGNIS-4 → 5장 RUBRA-5 → 6장 GLACIA-6 → 최종장.
+행성 씬은 **Tools/TPS/8번 메뉴**로 다시 만든다(방은 `PlanetController.*.cs`가 실행할 때 지으므로, 맵을 고칠 때는 스크립트만 고치면 된다).
+
+| 파일 (`Scripts/Planets`) | 맡은 일 |
+|---|---|
+| `PlanetLevel` · `Kit` · `LevelDoor` | 글자 지도로 방을 짓고, 소품과 문을 놓는다. **V**를 누르면 목표까지 길을 비춘다 |
+| `Puzzles` · `JumpMap`(+`LaserTrap`) · `Interactable` | 발판·프리즘·순서 기억·시간 균열 퍼즐, 점프맵, 레이저 방, **E** 상호작용과 음성 기록 |
+| `MinionBoss` → `HumanBoss` → `PsychicBoss` | 하수인 보스의 틀 → 사람 모양 몸(`HumanRig`이 자세를 코드로 움직인다) → 염력 |
+| `ThornMatriarch` · `FrozenObserver` | 베르디아 · 글라시아 보스(염력: 투척 / 맞부딪치기 / 창 감옥 / 붙잡기) |
+| `ForgeColossus` · `BoreReaper` | 이그니스 · 루브라 보스(거구의 육탄전) |
+
+- **강화** `Upgrades.cs`: 행성 하나를 정화할 때마다 여섯 가지 중 하나(가지마다 3단계). 수치는 이 파일에 모여 있다.
+- **난이도** `Balance.cs`: 받았어야 할 강화 수만큼 적의 체력(+12%)과 피해(+7%)가 오른다. 보스마다의 기본 체력은 각 파일의 `MaxHealth`.
+- **특수효과** `PatternFx.cs`: `Slam`(내려찍기) · `Crack` · `Debris` · `Gather`(기 모으기) · `Column` · `Arc` · `Hoop` · `Boulder` … 재질 감은 `Theme`만 바꾸면 된다.
+- **디스트로이어 후반** `BossController.Barrage.cs`: 최종장에서 체력 70% 아래로 내려가면 탄막 패턴 여섯 가지로 바뀐다. 탄은 `BulletField`, 효과는 `BossController.Fx.cs`.
+- 플레이어가 쓰러져 있는 동안(`PlayerStats.Down`)에는 적·보스·퍼즐이 피해를 받지 않는다 — 함께 쓰러져도 클리어가 되지 않는다.
+- 협공(G)이 꼭 필요한 쌍둥이 결정 앞에서는 타임포스가 30까지 저절로 찬다(`TwinCrystal`).
+
+### 1.4.0에서 더한 것
+
+| 파일 | 하는 일 |
+|---|---|
+| `Planets/BodyPart.cs` | 부위별 판정. 관절에 캡슐·구를 붙이고 배율을 곱한다 — 머리·눈 2.5, 몸통 1, 팔다리 0.6. 디스트로이어의 `BossHitbox`와 함께 `IWeakPoint`라서 조준점 색과 타임포스 회복이 똑같이 듣는다 |
+| `EtherLurker` / `EtherCrawler` / `EtherDrone` / `EtherWarden` | 일반 몬스터. 작업자는 행성마다 다른 모델(`Planets/ether_lurker_<행성>`)이고, 나머지는 흰 발광으로 구워 `EnemyModel.Glow`로 행성 색을 입힌다. 작업자의 다리를 쏘면 1.6초 동안 느려진다 |
+| `GroundRing.cs`의 `Danger` | 공격 예고의 색(붉은 바닥·주황 채움·밝은 테두리). 예고 장판 셰이더 `BossTelegraph`는 바닥을 어둡게 누른 뒤(`_Backing`) 빛을 더한다 |
+| `PlanetLevel.NextStep` / `Walkable` | 적이 다른 방의 플레이어를 쫓는 길과 문 통과. 잠기거나 봉쇄된 문과 구덩이 방은 지나지 않는다 |
+| `PlanetLevel.CutAway` | 벽에 등을 댔을 때 카메라가 벽 너머에서 방 안을 보게 하고, 그 벽의 장식과 옆방을 감춘다. 행성이 아닌 맵에서는 `ThirdPersonCamera`가 위로 올라가 내려다본다 |
+| `PlanetLevel.Beams` / `Furnish` | 행성마다 다른 천장 구조와 건축 조각(`Planets/arch_<행성>.glb` — `WallBay_0~2`, `Column`, `Arch`, `Hang_0~1`, `Landmark`) |
+| `GuideBook.cs` / `GuideView.cs` | 게임 안내. 처음 겪을 때 카드로 한 번, 일시정지 메뉴와 타이틀의 '게임 안내'에서 언제든. 그림은 `Resources/Guide/guide_<항목>`. 새 게임을 시작하면 본 기록이 지워진다 |
+
+- **하수인의 자리**: 전투가 열려도 2.4초 동안 방 한가운데에 서 있고(`MinionBoss.Wake`), 그 뒤에도 `HumanBoss.Leash`보다 멀리 나가지 않는다. 거리에 맞지 않는 패턴은 `Suits`로 거른다.
+- **보스방**은 9×8칸(36×32m)이다. 60칸이 넘는 방은 보스방으로 보고 전용 바닥과 상징물을 놓는다(`LevelRoom.Arena`).
+- **전지**는 E로 습득하고 소켓 앞에서 E로 장착한다. 등에 메지 않고, 걸음도 느려지지 않는다.

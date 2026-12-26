@@ -43,6 +43,7 @@ public class Chapter2Controller : ChapterController
     private IEnumerator Start()
     {
         FindActors();
+        yield return UpgradeMenu.Offer(SaveGame.ExpectedUpgrades());   // 강화가 없던 때의 저장이면 밀린 만큼 고른다
         BuildRelay();
         if (_checkpoint > Step.Crystals) _relayScreen.enabled = true;   // 이미 되살린 중계기
         bool retryEcho = _checkpoint == Step.Echo;   // 잔향에게 죽고 다시 왔다면 등장 대사는 되풀이하지 않는다
@@ -127,7 +128,7 @@ public class Chapter2Controller : ChapterController
             // 두 번째는 비스듬히 세운다 — 하나가 더 멀어 똑같이 쏘지 못하게
             PairSpots(3.2f, 25f * round, out Vector3 a, out Vector3 b);
             var pair = TwinCrystal.SpawnPair(a, b, Unit);
-            while (!pair.PairSolved)
+            while (!pair.PairSolved || Stats.IsDead)
             {
                 Progress01 = (float)round / Rounds;
                 yield return null;

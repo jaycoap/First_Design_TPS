@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BossFX;
 using UnityEngine;
 
@@ -13,15 +14,18 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
     protected static readonly Color Ether = new Color(0.62f, 0.3f, 1f);
     private static float _nextSharedAttack;   // 여럿이 한꺼번에 공격하지 않게 나눠 갖는다
 
+    /// <summary>지금 씬에 나와 있는 적. 문이 본다.</summary>
+    public static readonly List<EtherEnemy> All = new List<EtherEnemy>();
+
     protected Transform Target { get; private set; }
-    protected ArenaWall Arena { get; private set; }
+    protected IArea Arena { get; private set; }
     /// <summary>플레이어 키(월드 단위).</summary>
     protected float Unit { get; private set; }
     /// <summary>1m가 월드에서 얼마인가.</summary>
     protected float K { get; private set; }
     protected Transform Body { get; private set; }
 
-    private float _health, _hitUntil;
+    private float _health, _maxHealth, _damageScale = 1f, _hitUntil;
     private bool _hitShown;
     private Collider _collider;
 
@@ -36,9 +40,12 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
     protected abstract void ShowHit(bool on);
 
     public bool IsDead => _health <= 0f;
-    public float Health01 => _health / MaxHealth;
+    public float Health => _health;
+    /// <summary>난이도 배율까지 곱한 실제 최대 체력.</summary>
+    public float FullHealth => _maxHealth;
+    public float Health01 => _health / _maxHealth;
 
-    public static T Spawn<T>(Vector3 ground, Transform target, ArenaWall arena, float unit) where T : EtherEnemy
+    public static T Spawn<T>(Vector3 ground, Transform target, IArea arena, float unit) where T : EtherEnemy
     {
         var go = new GameObject(typeof(T).Name);
         go.transform.position = ground;
@@ -47,13 +54,20 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
         e.Arena = arena;
         e.Unit = unit;
         e.K = unit / 1.8f;
-        e._health = e.MaxHealth;
+        e._maxHealth = e.MaxHealth * Balance.EnemyHealth;
+        e._health = e._maxHealth;
+        e._damageScale = Balance.EnemyDamage;
         Vector3 look = target.position - ground;
         look.y = 0f;
         if (look.sqrMagnitude > 1e-6f) go.transform.rotation = Quaternion.LookRotation(look);
         e.Body = new GameObject("Body").transform;
         e.Body.SetParent(go.transform, false);
         e._collider = e.BuildModel();
+        // 부위(BodyPart)가 총알을 받고, 본체 캡슐은 몸싸움만 맡는다
+        int layer = LayerMask.NameToLayer(BossHitbox.BodyLayer);
+        if (layer >= 0) go.layer = layer;
+        All.Add(e);
+        e._born = Time.time;
         go.AddComponent<TimeRewindable>();   // Awake에서 IRewindableExtra를 찾으므로 뒤에 붙인다
         e.Burst(0.8f);
         GameSfx.PlayAt(Sfx.BossTeleport, go.transform.position, volume: 0.5f, pitch: 1.5f);
@@ -70,7 +84,12 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
         bool attack = !BossController.CutsceneActive && !StoryController.StoryActive && !TimeShiftController.RewindActive;
         if (!attack) CancelAttack();
         Tick(attack);
+        // 처음 마주친 적 — 공격 예고 읽는 법, 이어서 부위별 피해를 알려 준다
+        if (attack && !(this is MinionBoss) && Time.time - _born > 1.2f && FlatDistance(transform.position) < 9f * K && CanSee(BodyCenter, Target.position + Vector3.up * Unit * 0.5f)
+            && !GuideView.TryShow("danger") && Time.time - _born > 4f) GuideView.TryShow("weak");
     }
+
+    private float _born;
 
     /// <summary>지금 공격을 시작해도 되는가. 되면 다른 적의 차례를 gap초 뒤로 미룬다.</summary>
     protected static bool TakeAttackTurn(float gap)
@@ -80,7 +99,9 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
         return true;
     }
 
-    protected bool IsMine(Collider c) => c == _collider;
+    protected bool IsMine(Collider c) => c.transform.IsChildOf(transform);
+
+    protected virtual void OnDestroy() => All.Remove(this);
 
     protected bool CanSee(Vector3 from, Vector3 to)
     {
@@ -89,6 +110,47 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
             if (!h.collider.transform.IsChildOf(Target) && h.collider.GetComponentInParent<EtherEnemy>() == null &&
                 h.collider.GetComponentInParent<ArenaWall>() == null) return false;
         return true;
+    }
+
+    /// <summary>몸속에서 새어 나오는 빛의 색. 행성에서는 그 행성의 색, 다른 곳에서는 디스트로이어의 보라색이다.</summary>
+    protected static Color Glow => PlanetLevel.Current != null ? Color.Lerp(PlanetLevel.Current.info.accent, Color.white, 0.1f) : Ether;
+
+    // ---------- 방과 방 사이 ----------
+
+    /// <summary>다른 방에 있는 플레이어를 쫓아 문을 지나는 중.</summary>
+    public bool Crossing { get; private set; }
+
+    /// <summary>플레이어에게 가려면 이번에 향해야 할 자리. 길이 막혔으면 제자리다.</summary>
+    protected Vector3 NextStep()
+    {
+        Crossing = false;
+        if (!(Arena is LevelRoom) || PlanetLevel.Current == null) return Target.position;
+        Vector3 at = PlanetLevel.Current.NextStep(transform.position, Target.position, K, out bool crossing);
+        Crossing = crossing;
+        return at;
+    }
+
+    /// <summary>벽 너머가 아니라 정말로 닿는 거리인가.</summary>
+    protected bool Reachable => !Crossing || CanSee(BodyCenter, Target.position + Vector3.up * Unit * 0.5f);
+
+    /// <summary>벽 안쪽으로 당긴 자리. 열린 문은 지나갈 수 있다.</summary>
+    protected Vector3 Keep(Vector3 next, float margin)
+        => Arena is LevelRoom && PlanetLevel.Current != null ? PlanetLevel.Current.Walkable(transform.position, next, margin * K)
+         : Arena != null ? Arena.ClampedInside(next, margin * K) : next;
+
+    /// <summary>가까운 동료에게서 떨어지려는 방향(0~1). 여럿이 한 몸처럼 겹치지 않게 한다.</summary>
+    protected Vector3 Apart(float meters)
+    {
+        Vector3 sum = Vector3.zero;
+        foreach (var e in All)
+        {
+            if (e == this || e.IsDead) continue;
+            Vector3 d = transform.position - e.transform.position;
+            d.y = 0f;
+            float m = d.magnitude / K;
+            if (m < meters && m > 1e-3f) sum += d.normalized * (1f - m / meters);
+        }
+        return Vector3.ClampMagnitude(sum, 1f);
     }
 
     /// <summary>수평으로 본 플레이어와의 거리.</summary>
@@ -103,8 +165,14 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
     {
         var victim = Target.GetComponent<IDamageable>();
         Vector3 at = Target.position + Vector3.up * Unit * 0.5f;
-        victim?.TakeDamage(damage, at, (from - at).normalized);
+        victim?.TakeDamage(Scaled(damage), at, (from - at).normalized);
     }
+
+    /// <summary>난이도 배율을 곱한 피해. 구체처럼 HitPlayer를 거치지 않는 공격에 쓴다.</summary>
+    protected float Scaled(float damage) => damage * _damageScale;
+
+    /// <summary>받는 피해를 바꾼다(보호막·장갑·기절). 0 이하를 돌려주면 맞지 않은 것으로 친다.</summary>
+    protected virtual float FilterDamage(float amount) => amount;
 
     /// <summary>아레나 전용 벽을 뺀 충돌 마스크(구체가 벽에서 허공에 터지지 않게).</summary>
     protected static int ShotMask()
@@ -115,7 +183,9 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
 
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal)
     {
-        if (IsDead) return;
+        if (IsDead || PlayerStats.Down) return;
+        amount = FilterDamage(amount);
+        if (amount <= 0f) return;
         _health = Mathf.Max(0f, _health - amount);
         _hitUntil = Time.time + 0.08f;
         if (!IsDead) return;
@@ -128,7 +198,10 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
     /// <summary>점수와 상관없이 스스로 흩어진다(단계가 끝났을 때).</summary>
     public void Dissolve()
     {
-        if (!IsDead) TakeDamage(MaxHealth, transform.position, Vector3.up);
+        if (IsDead) return;
+        _health = 0f;
+        Burst(DeathBurst);
+        SetAlive(false);
     }
 
     private void SetAlive(bool alive)
@@ -166,5 +239,9 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetStatics() => _nextSharedAttack = 0f;
+    private static void ResetStatics()
+    {
+        _nextSharedAttack = 0f;
+        All.Clear();
+    }
 }

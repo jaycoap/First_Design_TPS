@@ -3,12 +3,12 @@ using UnityEngine;
 
 /// <summary>
 /// 2장 엔딩. 디스트로이어의 잔향을 쓰러뜨린 뒤 관측 기록을 재생해, 디스트로이어가 여러 행성의 에테르를
-/// 한곳에 모으고 있다는 사실을 보여 주고 최종장으로 넘어간다. 보스가 달아난 뒤의 흐름은 1장과 같으므로
+/// 한곳에 모으고 있다는 사실을 보여 주고 남은 행성(3장 VERDIA-3)으로 넘어간다. 보스가 달아난 뒤의 흐름은 1장과 같으므로
 /// <see cref="BossController"/>가 부르는 자리에 이 컴포넌트를 대신 붙여 쓴다.
 /// </summary>
 public class EchoEndingCutscene : BossEndingCutscene
 {
-    [SerializeField] private string finalChapterScene = "Chapter3StoryScene";
+    [SerializeField] private string nextPlanetScene = "VerdiaScene";
 
     public override IEnumerator Run(Vector3 escapePoint)
     {
@@ -39,11 +39,17 @@ public class EchoEndingCutscene : BossEndingCutscene
                             "The span of time that six ethers combined could turn back...\nis beyond what I can calculate.");
         yield return Me("에테르가 클수록 더 먼 과거로 갈 수 있다.\n…저건, 과거로 돌아가려는 거야.",
                         "The greater the ether, the further back it can reach.\n...It's trying to go back.");
+        yield return Me("둥지는 어디 있지?", "Where is that nest?");
+        yield return Arcana("위치는 가려져 있습니다. 다만 아직 다 마시지 못한 행성 넷에\n에테르를 빨아올리는 '닻'이 박혀 있습니다. 그 신호를 겹치면 찾을 수 있습니다.",
+                            "Its location is hidden. But four planets it hasn't finished drinking\nstill have 'anchors' pulling out their ether. Combine those signals, and I can find it.");
+        yield return Me("닻을 뽑으면 행성도 살고, 둥지도 찾는다. …가까운 곳부터 가자.",
+                        "Pull the anchors, save the planets, find the nest. ...Closest one first.");
         CutsceneDialogue.Hide();
+        yield return UpgradeMenu.Offer(SaveGame.ExpectedUpgrades() + 1);
 
-        ScreenFader.FadeToScene(finalChapterScene,
-            "최종장\n\n원점",
-            "FINAL CHAPTER\n\nORIGIN",
+        ScreenFader.FadeToScene(nextPlanetScene,
+            "3장\n\nVERDIA-3\n버려진 온실",
+            "CHAPTER 3\n\nVERDIA-3\nTHE LOST GREENHOUSE",
             3f, fadeOut: 1.8f, hold: 0.4f, fadeIn: 1.4f);
     }
 }

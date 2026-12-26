@@ -1489,8 +1489,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5bb7cb586a936ca4db9e0b73c0dd7d68, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Chapter2Controller
-  echo: {fileID: 1125978937}
   lineAutoAdvance: 9
+  echo: {fileID: 1125978937}
 --- !u!4 &854805026
 Transform:
   m_ObjectHideFlags: 0
@@ -1996,7 +1996,7 @@ PrefabInstance:
       objectReference: {fileID: 839762385}
     - target: {fileID: 5997300376641108817, guid: 3f2013c6838564444b6a37e6cf04e3e6, type: 3}
       propertyPath: maxHealth
-      value: 1400
+      value: 1600
       objectReference: {fileID: 0}
     - target: {fileID: 5997300376641108817, guid: 3f2013c6838564444b6a37e6cf04e3e6, type: 3}
       propertyPath: eyeGlowOffset.y
@@ -2060,7 +2060,7 @@ MonoBehaviour:
   nextScene: Chapter2StoryScene
   lineAutoAdvance: 8
   chapterTitleTime: 2.2
-  titleScene: TitleScene
+  nextPlanetScene: VerdiaScene
 --- !u!114 &1125978940
 MonoBehaviour:
   m_ObjectHideFlags: 0

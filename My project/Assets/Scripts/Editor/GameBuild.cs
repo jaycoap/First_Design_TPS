@@ -3,6 +3,7 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 /// <summary>
 /// 배포용 Windows 실행 파일을 만든다. 메뉴 <c>Tools/TPS/Windows 빌드 만들기</c>, 또는 명령줄에서
@@ -15,6 +16,10 @@ public static class GameBuild
     public static void BuildWindows()
     {
         BuildInfoSetup.Apply();
+        // DirectX 12로 돌리면 오래 싸운 뒤 끌 때 가끔 D3D12Core.dll에서 비정상 종료한다 — 11을 먼저 쓴다
+        PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64,
+            new[] { GraphicsDeviceType.Direct3D11, GraphicsDeviceType.Direct3D12 });
         Build(Path.Combine("Builds", $"ChronoBreak_v{BuildInfoSetup.Version}", BuildInfoSetup.ProductName + ".exe"));
     }
 

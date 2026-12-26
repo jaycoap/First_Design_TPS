@@ -11,14 +11,14 @@ public class Chapter3Opening : ChapterOpening
         StorySlides.Show("Chapter3/ch3_approach", 0f);
         yield return new WaitForSeconds(1.2f);
         yield return Say("", "",
-            "관측 기록에 남은 좌표의 끝.\n별빛마저 희미한 곳에, 그것이 떠 있었다.",
-            "The last coordinates in the records.\nThere it was, where even starlight grows faint.");
+            "네 개의 닻이 가리킨 곳.\n별빛마저 희미한 곳에, 그것이 떠 있었다.",
+            "The place all four anchors pointed to.\nThere it was, where even starlight grows faint.");
         yield return Arcana(
-            "에테르 반응 여섯. ALPHAZIA-1의 반응도 포함되어 있습니다.\n이곳이 디스트로이어의 둥지입니다.",
-            "Six ether readings, and ALPHAZIA-1 is among them.\nThis is the Destroyer's nest.");
+            "에테르 반응 여섯. 닻이 뽑히기 전에 빨려 온 양이 아직 남아 있습니다.\n이곳이 디스트로이어의 둥지입니다.",
+            "Six ether readings. What was drained before we pulled the anchors is still here.\nThis is the Destroyer's nest.");
         yield return Me(
-            "여섯 행성을 한곳에 가둬 뒀군.\n저걸 풀어 주면 어떻게 되지?",
-            "It's holding six planets in one place.\nWhat happens if we set them free?");
+            "여섯 번째 빛… 저게 그 녀석이 잃은 행성인가.\n저걸 다 풀어 주면 어떻게 되지?",
+            "That sixth light... Is that the planet it lost?\nWhat happens if we set them all free?");
         yield return Arcana(
             "에테르는 원래의 행성으로 돌아가려는 성질이 있습니다.\n봉인을 부수면 스스로 제자리를 찾아갈 것입니다.",
             "Ether always tries to return to the planet it came from.\nBreak the seals, and it will find its own way home.");

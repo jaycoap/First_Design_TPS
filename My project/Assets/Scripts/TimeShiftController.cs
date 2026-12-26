@@ -84,11 +84,11 @@ public class TimeShiftController : MonoBehaviour
         : 0f;
 
     /// <summary>시간역행 쿨다운 진행도 0→1(1 = 대기 완료).</summary>
-    public float RewindCooldown01 => Progress01(_nextRewindTime, rewindCooldown);
+    public float RewindCooldown01 => Progress01(_nextRewindTime, rewindCooldown * Upgrades.CooldownScale);
     /// <summary>시간역행 남은 쿨다운(초). 0이면 대기 완료.</summary>
     public float RewindRemain => Mathf.Max(0f, _nextRewindTime - Time.time);
     /// <summary>협공 쿨다운 진행도 0→1(1 = 대기 완료).</summary>
-    public float SupportCooldown01 => Progress01(_nextSupportTime, supportCooldown);
+    public float SupportCooldown01 => Progress01(_nextSupportTime, supportCooldown * Upgrades.CooldownScale);
     /// <summary>협공 남은 쿨다운(초). 0이면 대기 완료.</summary>
     public float SupportRemain => Mathf.Max(0f, _nextSupportTime - Time.time);
 
@@ -272,7 +272,7 @@ public class TimeShiftController : MonoBehaviour
         if (!_ghost.GhostReady) { Deny(_msgRecharge); return; }
         if (!TryUseForce(rewindCost)) { Deny(_msgNoForce); return; }
 
-        _nextRewindTime = Time.time + rewindCooldown;
+        _nextRewindTime = Time.time + rewindCooldown * Upgrades.CooldownScale;
         DoRewind();
     }
 
@@ -323,7 +323,7 @@ public class TimeShiftController : MonoBehaviour
         if (target == null) { Deny(_msgNoTarget); return; }   // 허공을 겨눈 협공은 발동하지 않는다
         if (!TryUseForce(supportCost)) { Deny(_msgNoForce); return; }
 
-        _nextSupportTime = Time.time + supportCooldown;
+        _nextSupportTime = Time.time + supportCooldown * Upgrades.CooldownScale;
         SupportSession++;
         SupportActive = true;
         GameSfx.Play(Sfx.TimeSupport);
@@ -467,10 +467,10 @@ public class TimeShiftController : MonoBehaviour
         {
             endPoint = hit.point;
             var dmg = hit.collider.GetComponentInParent<IDamageable>();
-            if (dmg != null) DealGhostDamage(dmg, supportDamage, hit.point, hit.normal);
+            if (dmg != null) DealGhostDamage(dmg, supportDamage * Upgrades.GhostDamageScale, hit.point, hit.normal);
 
             // 약점(머리)에 맞으면 협공도 플레이어와 같은 규칙으로 다른 탄착을 터뜨린다
-            bool crit = dmg is BossHitbox part && part.IsWeakPoint;
+            bool crit = dmg is IWeakPoint part && part.IsWeakPoint;
             GameSfx.PlayAt(crit ? Sfx.CritImpact : Sfx.Impact, hit.point);
             if (crit)
             {

@@ -138,7 +138,12 @@ public static partial class GameFlowSceneSetup
             new EditorBuildSettingsScene(TutorialScenePath, File.Exists(TutorialScenePath)),
             new EditorBuildSettingsScene(BossScenePath, File.Exists(BossScenePath)),
             new EditorBuildSettingsScene(Chapter2StoryScenePath, File.Exists(Chapter2StoryScenePath)),
+            new EditorBuildSettingsScene(PlanetScenePath(PlanetInfo.All[0]), File.Exists(PlanetScenePath(PlanetInfo.All[0]))),
             new EditorBuildSettingsScene(Chapter2ScenePath, File.Exists(Chapter2ScenePath)),
+            new EditorBuildSettingsScene(PlanetScenePath(PlanetInfo.All[1]), File.Exists(PlanetScenePath(PlanetInfo.All[1]))),
+            new EditorBuildSettingsScene(PlanetScenePath(PlanetInfo.All[2]), File.Exists(PlanetScenePath(PlanetInfo.All[2]))),
+            new EditorBuildSettingsScene(PlanetScenePath(PlanetInfo.All[3]), File.Exists(PlanetScenePath(PlanetInfo.All[3]))),
+            new EditorBuildSettingsScene(PlanetScenePath(PlanetInfo.All[4]), File.Exists(PlanetScenePath(PlanetInfo.All[4]))),
             new EditorBuildSettingsScene(Chapter3StoryScenePath, File.Exists(Chapter3StoryScenePath)),
             new EditorBuildSettingsScene(Chapter3ScenePath, File.Exists(Chapter3ScenePath)),
         };
@@ -150,11 +155,12 @@ public static partial class GameFlowSceneSetup
         if (!File.Exists(BossScenePath)) missing.Add("보스");
         if (!File.Exists(Chapter2StoryScenePath)) missing.Add("2장 도입");
         if (!File.Exists(Chapter2ScenePath)) missing.Add("2장");
+        foreach (var p in PlanetInfo.All) if (!File.Exists(PlanetScenePath(p))) missing.Add(p.title);
         if (!File.Exists(Chapter3StoryScenePath)) missing.Add("최종장 도입");
         if (!File.Exists(Chapter3ScenePath)) missing.Add("최종장");
 
         Debug.Log(missing.Count == 0
-            ? "<color=lime>[게임 흐름]</color> 빌드 세팅을 타이틀 → 스토리 → 튜토리얼 → 보스 → 2장 → 최종장 순서로 맞췄습니다. " +
+            ? "<color=lime>[게임 흐름]</color> 빌드 세팅을 타이틀 → 스토리 → 튜토리얼 → 보스 → 2장 → 행성 → 최종장 순서로 맞췄습니다. " +
               "이제 TitleScene을 열고 Play하면 처음부터 흐름대로 진행됩니다."
             : $"[게임 흐름] 빌드 세팅에 순서를 등록했지만, {string.Join(", ", missing)} 씬이 아직 없어 " +
               "빌드하면 그 자리가 빕니다. 먼저 이 메뉴의 씬 만들기 항목으로 씬을 만드세요.");

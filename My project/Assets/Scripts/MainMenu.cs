@@ -312,11 +312,12 @@ public class MainMenu : MonoBehaviour
         _hasAuto = auto != null && !auto.cleared;   // 엔딩까지 본 기록은 이어 할 것이 없다
         bool hasAny = SaveGame.HasAny();
         float y = 470f;
-        const float Step = 78f;
+        const float Step = 68f;
         if (_hasAuto) { MakeButton(root, _korean ? "이어하기" : "CONTINUE", y, () => SaveGame.Load(SaveGame.Read(SaveGame.Auto))); y -= Step; }
         _startLabel = MakeButton(root, StartText, y, StartGame); y -= Step;
         if (hasAny) { MakeButton(root, _korean ? "불러오기" : "LOAD", y, () => ShowPanel(_loadPanel)); y -= Step; }
         MakeButton(root, _korean ? "설정" : "SETTINGS", y, () => ShowPanel(_settingsPanel)); y -= Step;
+        MakeButton(root, _korean ? "게임 안내" : "GUIDE", y, GuideView.OpenBook); y -= Step;
         MakeButton(root, _korean ? "제작자" : "CREDITS", y, () => ShowPanel(_creditsPanel)); y -= Step;
         MakeButton(root, _korean ? "종료" : "QUIT", y, QuitGame);
 

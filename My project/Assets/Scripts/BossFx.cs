@@ -765,11 +765,9 @@ public static class BossFx
             _band = new Surface("Corridor", transform, BossFXLibrary.QuadXZ, TelegraphMat);
             _band.Set(BossFXLibrary.PShape, (float)(int)BossShape.Line)
                  .Set(BossFXLibrary.PFillMode, (float)(int)BossFillMode.Linear) // 뒤 → 앞으로 차오른다
-                 .Set(BossFXLibrary.PColorBase, color)
-                 .Set(BossFXLibrary.PColorHot, Color.Lerp(color, Color.white, 0.35f))
-                 .Set(BossFXLibrary.PColorEdge, Color.Lerp(color, Color.white, 0.55f))
-                 .Set(BossFXLibrary.PConeDirection, 0f)
-                 .Apply();
+                 .Set(BossFXLibrary.PConeDirection, 0f);
+            Danger.Paint(_band, color);
+            _band.Apply();
         }
 
         /// <summary>from→to 경로를 반폭 halfWidth로 그린다. alpha 0~1.</summary>
@@ -794,8 +792,8 @@ public static class BossFx
 
             _band.Set(BossFXLibrary.PLineWidth, Mathf.Clamp(halfWidth * 2f / len, 0.001f, 1f))
                  .Set(BossFXLibrary.PFill, alpha)          // 차오르는 정도 = 준비된 정도
-                 .Set(BossFXLibrary.PIntensity, Mathf.Lerp(0.8f, 1.6f, alpha) * pulse)
-                 .Set(BossFXLibrary.POpacity, alpha)
+                 .Set(BossFXLibrary.PIntensity, Mathf.Lerp(1f, 1.7f, alpha) * pulse)
+                 .Set(BossFXLibrary.POpacity, Mathf.Clamp01(0.7f + alpha))   // 뜨는 순간부터 또렷하게
                  .Apply();
         }
 

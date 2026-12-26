@@ -35,6 +35,7 @@ public class BossEndingCutscene : MonoBehaviour
         yield return Me("아직 시간이 있군...\n디스트로이어의 좌표 보내줘 바로 출발한다.",
             "Then there's still time...\nSend me the Destroyer's coordinates. I'm leaving now.");
         CutsceneDialogue.Hide();
+        yield return UpgradeMenu.Offer(SaveGame.ExpectedUpgrades() + 1);
 
         ScreenFader.FadeToScene(nextScene, "2장\n\n잔 향", "CHAPTER 2\n\nECHO",
             chapterTitleTime, fadeOut: 1.8f, hold: 0.4f, fadeIn: 1.4f);

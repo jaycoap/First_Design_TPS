@@ -89,8 +89,9 @@ public static partial class GameFlowSceneSetup
     private static void SetupDestroyer(BossController boss)
     {
         var so = new SerializedObject(boss);
-        so.FindProperty("maxHealth").floatValue = 3000f;
-        so.FindProperty("reversalHealthRatio").floatValue = 0.6f;
+        so.FindProperty("maxHealth").floatValue = DestroyerHealth;
+        so.FindProperty("reversalHealthRatio").floatValue = 0.35f;
+        so.FindProperty("barrageHealthRatio").floatValue = 0.7f;
         so.ApplyModifiedPropertiesWithoutUndo();
 
         var aso = new SerializedObject(GetOrAdd<BossArrivalCutscene>(boss.gameObject));

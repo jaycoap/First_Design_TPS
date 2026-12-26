@@ -24,7 +24,7 @@ using UnityEngine;
 /// </summary>
 [RequireComponent(typeof(CharacterController))]
 [DefaultExecutionOrder(60)] // BossRig(50)가 팔 포즈를 적용한 뒤 LateUpdate에서 손끝 위치를 읽는다
-public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRewindTimeAware
+public partial class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRewindTimeAware
 {
     public enum Phase { Intro, Idle, Chase, Melee, Rush, Laser, Teleport, Judgment, Aerial, Dead }
 
@@ -386,7 +386,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     public float MaxHealth => maxHealth;
 
     /// <summary>체력이 처형·공중 패턴 구간(기본 30%) 이하인가 — 2페이즈 음악 전환에 쓴다.</summary>
-    public bool FinalPhase => _health <= maxHealth * judgmentHealthRatio;
+    public bool FinalPhase => _barrage || _health <= maxHealth * judgmentHealthRatio;
     public bool IsDead => _phase == Phase.Dead;
     public Phase CurrentPhase => _phase;
 
@@ -473,6 +473,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
 
     private void Start()
     {
+        PatternFx.LiftFloor(0.2f);
         if (playIntro) StartCoroutine(IntroRoutine());
     }
 
@@ -583,6 +584,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         if (_rushPath != null && _rushPath.Root != null) Destroy(_rushPath.Root);
         if (_clawSlash != null && _clawSlash.Root != null) Destroy(_clawSlash.Root);
         if (_flash != null && _flash.Root != null) Destroy(_flash.Root);
+        if (_bullets != null) Destroy(_bullets.gameObject);
         AbortCutscene(); // 보스가 사라져도 조작 잠금은 남지 않게
         if (Active == this) Active = null;
     }
@@ -641,6 +643,8 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         float dist = flat.magnitude;
         Vector3 dir = dist > 1e-4f ? flat / dist : transform.forward;
 
+        if (!CutsceneActive && !StoryController.StoryActive) GuideView.TryShow("danger");
+
         // 공격/텔레포트 중엔 코루틴이 몸을 제어한다(제자리 유지 + 중력만)
         if (_busy) return;
 
@@ -655,6 +659,9 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
             HoldStill();
             return;
         }
+
+        // --- 최종전 후반: 탄막 전투가 평소의 판단을 통째로 대신한다 ---
+        if (StepBarrage()) return;
 
         // --- 시간역행 리플레이: 되돌아간 그 순간에 '맞고 있던' 패턴 하나만 처음부터 다시 친다 ---
         // 거리도 쿨다운도 보지 않고 그 한 번은 반드시 나온다. 그 뒤로는 평소 판단에 맡긴다.
@@ -774,6 +781,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         // 눈빛은 살아 있는 내내 켜 둔다 — 특정 국면의 신호가 아니라 이 보스의 생김새다.
         // 몸이 숨겨진 동안(등장 컷신 전·텔레포트 중)과 죽은 뒤에만 꺼진다.
         if (_eyes != null) _eyes.Active = !_hidden && _phase != Phase.Dead;
+        AmbientFx();
 
         // 분신 처형 중에는 '진짜 전용' 색의 충전/광선을 쓴다(분신과 구분되는 유일한 단서)
         BossFx.ChargeOrb orb = _judgmentActive && _realOrb != null ? _realOrb : _orb;
@@ -916,6 +924,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
                 _clawSlash?.Play(BodyCenter(),
                                  SwingDir(startYaw, 0.5f), SwingDir(endYaw, -0.25f),
                                  reach * (finisher ? 1f : 0.9f));
+                SwipeFx(SwingDir(startYaw, 0.5f), SwingDir(endYaw, -0.25f), reach, finisher);
             }
 
             // 팔이 정면을 지나는 구간에서 한 번만 판정
@@ -1005,6 +1014,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         _claw?.SetEmitting(true);
         _clawLeft?.SetEmitting(true);
         _impact?.Spawn(transform.position + Vector3.up * (0.1f * _k), Vector3.up); // 박차고 나가는 흙먼지
+        RushStartFx();
         GameSfx.PlayAt(Sfx.BossRush, BodyCenter());
         if (_cam != null) { _cam.AddShake(0.35f, 0.25f); _cam.AddFovKick(3.5f); }
 
@@ -1022,6 +1032,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
             Vector3 before = transform.position;
             SetAnimSpeed(0f);
             ApplyGravity(dir * speed);
+            RushTrailFx();
 
             Vector3 moved = transform.position - before;
             moved.y = 0f;
@@ -1059,6 +1070,8 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
                 crossed = true;
                 float reach = rushRadius * _k;
                 _clawSlash?.Play(BodyCenter(), SwingDir(14f, 0.1f), SwingDir(-75f, -0.2f), reach);
+                SwipeFx(SwingDir(60f, 0.5f), SwingDir(-75f, -0.2f), reach, true);
+                SwipeFx(SwingDir(-60f, 0.5f), SwingDir(75f, -0.2f), reach, false);
             }
 
             // 스쳐 지나간 직후라도 발톱이 실제로 지나가는 순간 한 번 더 판정
@@ -1207,7 +1220,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         yield return new WaitForSeconds(introHoldTime);
 
         // --- 2) 등장: 섬광과 함께 모습을 드러낸다 ---
-        _flash?.Spawn(BodyCenter());
+        Warp();
         SetHidden(false);
         GameSfx.PlayAt(Sfx.BossRoar, BodyCenter());
         if (_cam != null) { _cam.AddShake(0.9f, 0.6f); _cam.AddFovKick(6f); }
@@ -1246,7 +1259,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         }
 
         // --- 4) 해방: 충격파와 함께 자세를 푼다 ---
-        _flash?.Spawn(BodyCenter());
+        Warp();
         _roarAura?.Burst();
         GameSfx.PlayAt(Sfx.BossRoar, BodyCenter(), pitch: 0.85f);
         if (_cam != null) { _cam.AddShake(1.3f, 0.7f); _cam.AddFovKick(10f); }
@@ -1310,7 +1323,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         SetAnimSpeed(0f);
 
         // --- 1) 사라짐 ---
-        _flash?.Spawn(BodyCenter());
+        Warp();
         GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 1.15f);
         if (_cam != null) _cam.AddShake(0.3f, 0.25f);
         yield return new WaitForSeconds(teleportVanishTime * 0.5f);
@@ -1338,7 +1351,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         // --- 3) 등장 ---
         yield return new WaitForSeconds(teleportAppearTime * 0.5f);
         SetHidden(false);
-        _flash?.Spawn(BodyCenter());
+        Warp();
         GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 0.75f);
         if (_cam != null) { _cam.AddShake(0.6f, 0.4f); _cam.AddFovKick(4f); }
 
@@ -1393,7 +1406,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         }
 
         // --- 7) 지상 복귀 ---
-        _flash?.Spawn(BodyCenter());
+        Warp();
         GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 0.9f);
         SetHidden(true);
         yield return new WaitForSeconds(teleportVanishTime * 0.5f);
@@ -1711,6 +1724,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
 
         if (_orb != null) _orb.Burst();
         if (_beam != null) _beam.Fire(from, to, laserBeamTime * BeamVisualStretch);
+        LaserFx(from, to);
         _muzzleFx?.Fire(from, dir);
         if (_cam != null) { _cam.AddShake(0.55f, 0.35f); _cam.AddFovKick(4.5f); }
         GameSfx.PlayAt(Sfx.BossLaser, from);
@@ -1781,7 +1795,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         SetAnimSpeed(0f);
 
         // 1) 사라짐: 제자리에서 번쩍인 뒤 모습을 감춘다
-        _flash?.Spawn(BodyCenter());
+        Warp();
         GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 1.15f); // 사라질 때는 높게
         if (_cam != null) _cam.AddShake(0.15f, 0.2f);
         yield return new WaitForSeconds(teleportVanishTime * 0.5f);
@@ -1800,7 +1814,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         // 3) 등장: 도착 지점에서 다시 번쩍이며 나타난다
         yield return new WaitForSeconds(teleportAppearTime * 0.5f);
         SetHidden(false);
-        _flash?.Spawn(BodyCenter());
+        Warp();
         GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 0.8f); // 나타날 때는 낮고 무겁게
         if (_cam != null) { _cam.AddShake(0.45f, 0.35f); _cam.AddFovKick(-2.5f); }
 
@@ -1930,9 +1944,9 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         if (arena.ClampInside(transform.position, ArenaMargin * 1.4f, out Vector3 spot)) return false;
         if (TryFindFloorUnderBoss(spot, out float floorY)) spot.y = floorY;
 
-        _flash?.Spawn(BodyCenter());
+        Warp();
         WarpTo(spot);
-        _flash?.Spawn(BodyCenter());
+        Warp();
         Debug.LogWarning("[Boss] 아레나 밖에 있어 안쪽으로 되돌렸습니다.");
         return true;
     }
@@ -2057,7 +2071,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         int realIndex = RngRange(0, total);
         float angleOffset = RngValue() * 360f;
 
-        _flash?.Spawn(BodyCenter());
+        Warp();
         SetHidden(true);
         if (_cam != null) { _cam.AddShake(0.7f, 0.5f); _cam.AddFovKick(5f); }
         yield return new WaitForSeconds(0.25f);
@@ -2091,7 +2105,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
             }
         }
 
-        _flash?.Spawn(BodyCenter());
+        Warp();
 
         // --- 2) 일제 충전: 전원이 플레이어를 겨눈다. 진짜만 색이 다르다 ---
         foreach (var c in _clones) if (c != null) c.BeginCharge(_targetT);
@@ -2287,9 +2301,9 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
             if (TryFindFloorUnderBoss(spot, out float floorY)) spot.y = floorY;
         }
 
-        _flash?.Spawn(BodyCenter());
+        Warp();
         WarpTo(spot);
-        _flash?.Spawn(BodyCenter());
+        Warp();
     }
 
     // ---------- 피격 / 사망 ----------
@@ -2305,6 +2319,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal, BossHitbox part)
     {
         if (_phase == Phase.Dead || Reversing) return;
+        if (PlayerStats.Down) return;   // 플레이어가 먼저 쓰러졌다 — 늦게 닿은 공격으로 이기지 않는다
 
         // 되감기 재생 중(몸이 과거를 되짚는 동안)에는 피해도 패턴도 받지 않는다.
         // 여기서 깎은 체력은 되감기가 끝나며 과거 값으로 덮어써지고,
@@ -2353,6 +2368,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
     private bool TryStartJudgment()
     {
         if (_judgmentDone || _judgmentActive) return false;
+        if (barrageHealthRatio > 0f) return false;   // 최종전 후반은 탄막이 대신한다
         if (_phase == Phase.Dead || _phase == Phase.Intro) return false;
         if (_health <= 0f || _health > maxHealth * judgmentHealthRatio) return false;
         if (_rewind != null && _rewind.IsRewinding) return false;  // 되감기 중엔 몸이 내 것이 아니다
@@ -2457,6 +2473,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         ResetAttackState();
         CancelReplay();
         _phase = Phase.Dead;
+        if (_cam != null) _cam.Overview = false;
         _escaped = true;
         if (_rewind != null) _rewind.enabled = false;
         Debug.Log("[Boss] 디스트로이어 격퇴 — 텔레포트로 도주.");
@@ -2508,7 +2525,7 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         // 3) 사라짐
         Vector3 escapePoint = transform.position;
         _roarAura?.Burst();
-        _flash?.Spawn(BodyCenter());
+        Warp();
         GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 1.15f);
         if (_cam != null) { _cam.AddShake(0.8f, 0.5f); _cam.AddFovKick(8f); }
         SetHidden(true);
@@ -3014,6 +3031,8 @@ public class BossController : MonoBehaviour, IDamageable, IRewindableExtra, IRew
         _clawLeft?.SetEmitting(false);
         _clawSlash?.Hide();
         _rushPath?.Hide();
+        ClearBarrage();
+        if (_barrage) _roarAura?.SetPower(0f);
         SetHidden(false);
     }
 

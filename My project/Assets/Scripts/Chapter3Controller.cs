@@ -51,6 +51,7 @@ public class Chapter3Controller : ChapterController
     private IEnumerator Start()
     {
         FindActors();
+        yield return UpgradeMenu.Offer(SaveGame.ExpectedUpgrades());   // 강화가 없던 때의 저장이면 밀린 만큼 고른다
         bool retryBoss = _checkpoint == Step.Destroyer;
 
         if (!_arrived)
@@ -76,8 +77,8 @@ public class Chapter3Controller : ChapterController
                     break;
 
                 case Step.Seals:
-                    yield return Arcana("여섯 행성의 에테르가 봉인되어 있습니다.\n봉인은 둘씩 이어져 있습니다. 함께 쳐야 열립니다.",
-                                        "The ether of six planets is sealed here.\nThe seals are linked in pairs. Hit both to open them.");
+                    yield return Arcana("닻을 풀기 전에 빨려 온 에테르가 아직 봉인되어 있습니다.\n봉인은 둘씩 이어져 있습니다. 함께 쳐야 열립니다.",
+                                        "The ether drained before we freed the anchors is still sealed here.\nThe seals are linked in pairs. Hit both to open them.");
                     yield return Seals();
                     yield return Me("ALPHAZIA-1… 조금만 기다려.",
                                     "ALPHAZIA-1... Just a little longer.");
@@ -122,7 +123,7 @@ public class Chapter3Controller : ChapterController
             var pair = TwinCrystal.SpawnPair(a, b, Unit, Planets[i * 2], Planets[i * 2 + 1]);
 
             float nextGuard = Time.time + 3f;
-            while (!pair.PairSolved)
+            while (!pair.PairSolved || Stats.IsDead)
             {
                 // 봉인을 지키는 짐승이 하나씩 계속 나온다 — 무엇을 먼저 칠지 고르게
                 bool full = Enemies.Count - CountDead() >= GuardsPerSeal;
@@ -155,7 +156,7 @@ public class Chapter3Controller : ChapterController
         for (float quiet = 0f; quiet < 1.2f; quiet += Time.deltaTime)
         {
             Progress01 = 1f - warden.Health01;
-            if (!warden.IsDead || TimeShiftController.RewindActive) quiet = 0f;
+            if (!warden.IsDead || TimeShiftController.RewindActive || Stats.IsDead) quiet = 0f;
             yield return null;
         }
         RemoveEnemies();

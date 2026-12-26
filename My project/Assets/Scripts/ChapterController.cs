@@ -75,7 +75,8 @@ public abstract class ChapterController : MonoBehaviour
         {
             int dead = CountDead();
             Progress01 = (float)dead / total;
-            if (dead < Enemies.Count || TimeShiftController.RewindActive) quiet = 0f;
+            // 마지막 적과 함께 쓰러졌다면 이긴 것이 아니다 — 재시작을 기다린다
+            if (dead < Enemies.Count || TimeShiftController.RewindActive || Stats.IsDead) quiet = 0f;
             yield return null;
         }
     }

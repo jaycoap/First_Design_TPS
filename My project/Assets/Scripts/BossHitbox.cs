@@ -19,7 +19,7 @@ using UnityEngine;
 /// </summary>
 [RequireComponent(typeof(Collider))]
 [DisallowMultipleComponent]
-public class BossHitbox : MonoBehaviour, IDamageable
+public class BossHitbox : MonoBehaviour, IDamageable, IWeakPoint
 {
     /// <summary>부위 히트박스 전용 레이어(물리 충돌 없음 · 사격 마스크에는 포함).</summary>
     public const string HitboxLayer = "BossHitbox";

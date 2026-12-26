@@ -7,6 +7,7 @@ using UnityEngine;
 public class EnemyModel
 {
     private static readonly int BaseColor = Shader.PropertyToID("baseColorFactor");   // glTFast 셰이더의 기본색
+    private static readonly int Emissive = Shader.PropertyToID("emissiveFactor");
     private static readonly Color FlashColor = new Color(1f, 0.55f, 0.85f);
 
     private readonly Transform _root;
@@ -32,6 +33,30 @@ public class EnemyModel
         }
         root.localScale = Vector3.one * scale;
         return new EnemyModel(root);
+    }
+
+    private static readonly System.Collections.Generic.Dictionary<(Material, Color), Material> Tinted = new System.Collections.Generic.Dictionary<(Material, Color), Material>();
+
+    /// <summary>모델의 빛나는 곳을 color로 물들인다(흰 발광으로 구운 모델). 같은 색끼리는 재질을 나눠 쓴다.</summary>
+    public EnemyModel Glow(Color color)
+    {
+        foreach (var r in _renderers)
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || !mats[i].HasProperty(Emissive)) continue;
+                if (!Tinted.TryGetValue((mats[i], color), out var m) || m == null)
+                {
+                    m = new Material(mats[i]);
+                    m.SetColor(Emissive, color);
+                    Tinted[(mats[i], color)] = m;
+                }
+                mats[i] = m;
+            }
+            r.sharedMaterials = mats;
+        }
+        return this;
     }
 
     /// <summary>이름으로 부위를 찾는다. 없는 부위는 null이다.</summary>

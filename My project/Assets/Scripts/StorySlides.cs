@@ -27,6 +27,21 @@ public class StorySlides : MonoBehaviour
         _instance.StartCoroutine(_instance.Swap(tex, fade));
     }
 
+    /// <summary>그림을 걷고 3D 화면으로 돌아간다.</summary>
+    public static IEnumerator Hide(float fade = 0.8f)
+    {
+        if (_instance == null) yield break;
+        var slides = _instance;
+        var group = slides.gameObject.AddComponent<CanvasGroup>();
+        for (float t = 0f; t < fade && group != null; t += Time.unscaledDeltaTime)
+        {
+            group.alpha = 1f - Mathf.SmoothStep(0f, 1f, t / fade);
+            yield return null;
+        }
+        if (slides != null) Destroy(slides.gameObject);
+        yield return null;
+    }
+
     private void Awake()
     {
         var canvas = gameObject.AddComponent<Canvas>();

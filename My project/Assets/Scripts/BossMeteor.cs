@@ -110,11 +110,9 @@ public class BossMeteor : MonoBehaviour
         // 처음부터 면으로 깐다.
         _warn = new BossFx.Surface("Warning", transform, BossFXLibrary.QuadXZ, BossFx.TelegraphMat);
         _warn.Set(BossFXLibrary.PShape, (float)(int)BossShape.Circle)
-             .Set(BossFXLibrary.PFillMode, (float)(int)BossFillMode.Radial)
-             .Set(BossFXLibrary.PColorBase, color)
-             .Set(BossFXLibrary.PColorHot, Color.Lerp(color, Color.white, 0.4f))
-             .Set(BossFXLibrary.PColorEdge, Color.Lerp(color, Color.white, 0.6f))
-             .Apply();
+             .Set(BossFXLibrary.PFillMode, (float)(int)BossFillMode.Radial);
+        Danger.Paint(_warn, color);
+        _warn.Apply();
         _warn.Shown = true;
         // 쿼드는 1x1 이고 셰이더 좌표가 [-1,1] 이므로 지름(=반지름 x2)이 곧 스케일이다
         _warn.T.position = impactPoint + Vector3.up * (0.02f * k);
@@ -271,6 +269,8 @@ public class BossMeteor : MonoBehaviour
         if (_glow != null) _glow.Shown = false;
         if (_trail != null) _trail.emitting = false;
         if (_light != null) _light.enabled = false; // 낙하체 광원(폭발 광원으로 교체된다)
+
+        PatternFx.Slam(_impact, _radius / _k * 1.1f, PatternFx.Ether, _k);
 
         // 착탄 섬광
         BossImpactFX.Spawn(new BossImpactSettings

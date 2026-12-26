@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 ///  보스전                  → Time-Warp Assault — 도착 연출·등장 컷신 동안은 조용하다가 포효와 함께 시작
 ///  보스 체력 30% 이하       → Everything at Once (한 번 넘어가면 그 전투가 끝날 때까지 유지)
 ///  보스 격파               → 서서히 잦아든다
-///  2장·최종장               → Echoes of the Void — 보스와 싸우는 동안은 보스전 곡
+///  2장부터의 모든 장         → Echoes of the Void — 보스·하수인과 싸우는 동안은 보스전 곡
 ///
 /// 음원은 전부 Suno AI로 만들었고 <c>Assets/Resources/Sounds/</c>에서 이름으로 불러온다.
 /// 시간역행 재생 중에는 음정을 늘어뜨려 시간이 되감기는 감각에 붙인다.
@@ -165,6 +165,13 @@ public class GameMusic : MonoBehaviour
         if (_titleScene) return Track.Title;
         if (StoryController.Active != null) return Track.Story;
         if (_tutorialScene) return Track.Tutorial;
+
+        var minion = MinionBoss.Active;
+        if (minion != null)
+        {
+            _lastBattleTime = Time.unscaledTime;
+            return minion.IsDead ? _current : Track.Boss;
+        }
 
         var boss = BossController.Active;
         if (boss != null && !boss.IsDead && boss.isActiveAndEnabled && !boss.IntroPlaying)

@@ -15,7 +15,7 @@ using UnityEngine;
 ///   실내 맵 모양 맞춤은 Tools/TPS/Change Map 쪽 도구가 자동으로 해준다.
 /// - 카메라 충돌·사격·레이저 판정에서는 제외되도록 전용 레이어(ArenaWall)를 쓴다.
 /// </summary>
-public class ArenaWall : MonoBehaviour
+public class ArenaWall : MonoBehaviour, IArea
 {
     [Tooltip("기준 반지름(m). 프로필이 없으면 이 값으로 완전한 원을 만든다.")]
     [SerializeField] private float radius = 10f;

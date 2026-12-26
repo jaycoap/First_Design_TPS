@@ -4,16 +4,22 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// 전투 씬의 일시정지 메뉴(ESC): 계속하기 / 저장하기 / 불러오기 / 타이틀로 / 게임 종료.
+/// 전투 씬의 일시정지 메뉴(ESC): 계속하기 / 저장하기 / 불러오기 / 게임 안내 / 타이틀로 / 게임 종료.
 /// 씬에 놓지 않아도 전투 씬이 열리면 스스로 생긴다. ESC로 장면을 건너뛰는 씬(스토리·튜토리얼·장 도입)에는 만들지 않는다.
 ///
 /// 멈춤은 timeScale 0으로 건다. 시간이 멈춰도 입력은 들어오므로, 입력을 읽는 곳은 <see cref="IsPaused"/>를 함께 본다.
 /// </summary>
 public class PauseMenu : MonoBehaviour
 {
-    public static bool IsPaused { get; private set; }
+    /// <summary>게임이 멈춰 있는가 — 이 메뉴나 안내 카드가 떠 있다.</summary>
+    public static bool IsPaused => _paused || GuideView.CardOpen;
+    private static bool _paused;
 
-    private static readonly string[] BattleScenes = { "SampleScene", "Chapter2Scene", "Chapter3Scene" };
+    private static readonly string[] BattleScenes =
+    {
+        "SampleScene", "Chapter2Scene", "Chapter3Scene",
+        PlanetInfo.EchoDeck, PlanetInfo.Verdia, PlanetInfo.Ignis, PlanetInfo.Rubra, PlanetInfo.Glacia,
+    };
 
     private Font _font;
     private bool _korean;
@@ -24,7 +30,7 @@ public class PauseMenu : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     private static void Init()
     {
-        IsPaused = false;
+        _paused = false;
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
     }
@@ -44,31 +50,31 @@ public class PauseMenu : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (!IsPaused) return;
-        IsPaused = false;
+        if (!_paused) return;
+        _paused = false;
         Time.timeScale = 1f;
     }
 
     private void Update()
     {
         UpdateHint();
-        if (ScreenFader.Busy || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (GuideView.Open || ScreenFader.Busy || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
 
-        if (!IsPaused) SetPaused(true);
+        if (!_paused) SetPaused(true);
         else if (_slots.activeSelf) ShowMain();
         else SetPaused(false);
     }
 
     private void SetPaused(bool paused)
     {
-        IsPaused = paused;
+        _paused = paused;
         Time.timeScale = paused ? 0f : 1f;
         _root.SetActive(paused);
         if (paused) ShowMain();
 
         // 죽은 뒤라면 HUD가 커서를 풀어 둔 상태 그대로 둔다
         var stats = FindFirstObjectByType<PlayerStats>();
-        bool free = paused || (stats != null && stats.IsDead);
+        bool free = paused || UpgradeMenu.Open || (stats != null && stats.IsDead);
         Cursor.lockState = free ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = free;
     }
@@ -166,11 +172,12 @@ public class PauseMenu : MonoBehaviour
         HudUI.StretchFull(dim.rectTransform, 0f);
         _root = dim.gameObject;
 
-        _main = MakePanel("Main", _korean ? "일시정지" : "PAUSED", new Vector2(520f, 560f), out _);
+        _main = MakePanel("Main", _korean ? "일시정지" : "PAUSED", new Vector2(520f, 642f), out _);
         float y = -110f;
         AddButton(_korean ? "계속하기" : "RESUME", ref y, () => SetPaused(false));
         AddButton(_korean ? "저장하기" : "SAVE", ref y, () => ShowSlots(true));
         AddButton(_korean ? "불러오기" : "LOAD", ref y, () => ShowSlots(false));
+        AddButton(_korean ? "게임 안내" : "GUIDE", ref y, GuideView.OpenBook);
         AddButton(_korean ? "타이틀로" : "TITLE SCREEN", ref y, GoToTitle);
         AddButton(_korean ? "게임 종료" : "QUIT", ref y, Quit);
 

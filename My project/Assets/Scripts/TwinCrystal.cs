@@ -173,6 +173,8 @@ public class TwinCrystal : MonoBehaviour, IDamageable
 
     private void Update()
     {
+        // 협공 한 번 값(둘이서 나눠 채우므로 합쳐 초당 5). 되감는 동안에는 쉰다
+        if (!PairSolved && !TimeShiftController.RewindActive && !TimeShiftController.SupportActive) PlayerStats.TrickleTimeForce(2.5f, 30f);
         if (PairSolved)
         {
             if (_link != null) _link.enabled = false;
@@ -210,7 +212,7 @@ public class TwinCrystal : MonoBehaviour, IDamageable
 
     public void TakeDamage(float amount, Vector3 hitPoint, Vector3 hitNormal)
     {
-        if (Broken) return;
+        if (Broken || PlayerStats.Down) return;
         _lastHit = Time.time;
         if (_twin != null && !_twin.Broken && Time.time - _twin._lastHit > LinkTime) return;   // 짝이 막아 준다
         _open = Time.time;

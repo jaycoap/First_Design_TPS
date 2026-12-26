@@ -173,6 +173,9 @@ public class BossOrb : MonoBehaviour
         if (_glow != null) _glow.Shown = false;
         if (_trail != null) _trail.emitting = false;
 
+        PatternFx.Sparks(at, Vector3.up, 180f, 22, 7f, PatternFx.Ether, _k);
+        PatternFx.Debris(at, PatternFx.Ether, _k, 6, 4f);
+
         // 폭발: 방사형 섬광이 먼저 터지고, 피해 반경만큼 링이 퍼져 "어디까지 위험했는지"를 남긴다
         BossImpactFX.Spawn(new BossImpactSettings
         {

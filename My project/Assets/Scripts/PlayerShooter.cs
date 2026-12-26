@@ -147,6 +147,9 @@ public class PlayerShooter : MonoBehaviour
     /// </summary>
     public const float BakedReloadDuration = 1.5f;
 
+    /// <summary>강화까지 반영한 재장전 시간(초).</summary>
+    private float ReloadDuration => reloadTime * Upgrades.ReloadScale;
+
     /// <summary>현재 탄약 수(HUD 표시용).</summary>
     public int CurrentAmmo => _ammo;
     /// <summary>탄창 크기(HUD 표시용).</summary>
@@ -160,8 +163,8 @@ public class PlayerShooter : MonoBehaviour
     public bool ActiveReloadShown => _reloading && activeReloadEnabled;
 
     /// <summary>재장전 진행도(막대 바탕이 차오르는 정도).</summary>
-    public float ReloadProgress01 => reloadTime <= 0.01f ? 1f
-        : Mathf.Clamp01((Time.time - _reloadStartTime) / reloadTime);
+    public float ReloadProgress01 => ReloadDuration <= 0.01f ? 1f
+        : Mathf.Clamp01((Time.time - _reloadStartTime) / ReloadDuration);
 
     /// <summary>
     /// 화살표 위치 0~1. 진행도와 <b>다르다</b> — 왕복하기 때문이다.
@@ -421,6 +424,7 @@ public class PlayerShooter : MonoBehaviour
         if (_reloading) return;
         if (_ammo <= 0) { StartReload(); return; }
         _ammo--;
+        bool volley = Upgrades.CountShot();
 
         // 화면 중앙에서 카메라 정면으로 레이 발사. 현재 퍼짐만큼 원뿔 안에서 방향이 흩어진다
         // (크로스헤어가 같은 값으로 벌어지므로 탄착 범위와 조준선이 일치)
@@ -434,10 +438,10 @@ public class PlayerShooter : MonoBehaviour
 
             // 데미지 전달 + 명중 시 타임포스 획득
             var damageable = hit.collider.GetComponentInParent<IDamageable>();
-            bool weakPoint = damageable is BossHitbox part && part.IsWeakPoint;
+            bool weakPoint = damageable is IWeakPoint part && part.IsWeakPoint;
             if (damageable != null)
             {
-                damageable.TakeDamage(damage, hit.point, hit.normal);
+                damageable.TakeDamage(damage * Upgrades.DamageScale, hit.point, hit.normal);
                 if (_stats == null) _stats = GetComponent<PlayerStats>();
                 // 약점(머리)에 맞히면 타임포스를 더 준다 — 정확히 쏠수록 시간 능력이 빨리 돌아온다
                 if (_stats != null && !ReferenceEquals(damageable, _stats))
@@ -450,6 +454,7 @@ public class PlayerShooter : MonoBehaviour
         // 총구 위치(총 메시 실측 끝) / 발사 방향
         GetMuzzle(out Vector3 muzzlePos, out _);
         Vector3 fireDir = (targetPoint - muzzlePos).normalized;
+        if (volley) TimeShardVolley.Launch(muzzlePos, fireDir, targetPoint, didHit ? hit.collider : null, transform, _fxScale);
 
         // 총구 화염
         if (muzzleFlash != null)
@@ -559,7 +564,7 @@ public class PlayerShooter : MonoBehaviour
             // 재장전 모션이 reloadTime 안에 끝나도록 재생 속도를 맞춘다
             // (컨트롤러는 BakedReloadDuration 기준으로 구워져 있으므로 그 비율만 넘긴다)
             if (HasReloadSpeedParam())
-                animator.SetFloat(ReloadSpeedHash, BakedReloadDuration / Mathf.Max(0.05f, reloadTime));
+                animator.SetFloat(ReloadSpeedHash, BakedReloadDuration / Mathf.Max(0.05f, ReloadDuration));
 
             // 마지막 발에서 자동 재장전이 걸리면 소비되지 않은 Fire 트리거가 남아 있다.
             // 그대로 두면 재장전이 끝나는 순간 입력도 없이 발사 모션이 한 번 튄다.
@@ -648,11 +653,11 @@ public class PlayerShooter : MonoBehaviour
             bool inState = ReloadMotionPlaying();
             if (inState) _reloadStateSeen = true;
             // 상태 진입을 확인했으면 상태 종료 = 완료 / 진입을 못 봤으면(상태 미구성) 타이머로 대체
-            done = _reloadStateSeen ? !inState : elapsed >= reloadTime;
+            done = _reloadStateSeen ? !inState : elapsed >= ReloadDuration;
         }
         else
         {
-            done = elapsed >= reloadTime;
+            done = elapsed >= ReloadDuration;
         }
 
         if (done) FinishReload();

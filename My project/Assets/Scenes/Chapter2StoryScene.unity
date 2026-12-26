@@ -289,7 +289,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2ffaf8df628d05745acaabb8464b28a5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Chapter2Opening
-  nextScene: Chapter2Scene
+  nextScene: EchoDeckScene
   lineAutoAdvance: 9
 --- !u!4 &1339867444
 Transform:

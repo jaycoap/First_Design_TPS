@@ -5,7 +5,7 @@ using UnityEngine;
 /// PlayerShooter가 "화면 중앙에서 카메라 정면으로 Raycast"한 지점을 탄착점으로 쓰므로,
 /// 화면 중앙 크로스헤어가 실제 조준/명중 지점과 일치한다.
 /// - OnGUI로 그려서 별도 Canvas/스프라이트가 필요 없다.
-/// - 조준(우클릭) 시 살짝 좁아지고, 적(IDamageable)을 겨누면 색이 바뀐다.
+/// - 조준(우클릭) 시 살짝 좁아지고, 적(IDamageable)을 겨누면 붉게, 약점을 겨누면 노랗게 바뀐다.
 /// Main Camera에 붙이면 참조를 비워도 자동으로 동작한다.
 /// </summary>
 public class Crosshair : MonoBehaviour
@@ -45,12 +45,15 @@ public class Crosshair : MonoBehaviour
     [SerializeField] private Color normalColor = new Color(1f, 1f, 1f, 1f);
     [SerializeField] private Color targetColor = new Color(1f, 0.25f, 0.25f, 0.95f);
 
+    [Tooltip("약점(머리·눈)을 겨눴을 때")]
+    [SerializeField] private Color weakColor = new Color(1f, 0.82f, 0.2f, 1f);
+
     [Header("타겟 감지")]
     [SerializeField] private float range = 200f;
     [SerializeField] private LayerMask hitMask = ~0;
 
     private Texture2D _tex;
-    private bool _onTarget;
+    private bool _onTarget, _onWeak;
     private float _spreadPixels; // 퍼짐을 환산한 화면 반경(px), 부드럽게 추적
     private float _len;          // 이번 프레임 선 길이(px, 배율 적용)
 
@@ -71,13 +74,17 @@ public class Crosshair : MonoBehaviour
     {
         UpdateSpreadPixels();
 
-        _onTarget = false;
+        _onTarget = _onWeak = false;
         if (aimCamera == null || !Visible) return;
 
         // 화면 중앙 레이 = PlayerShooter의 조준 레이와 동일
         Ray ray = aimCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
         if (Physics.Raycast(ray, out RaycastHit hit, range, hitMask, QueryTriggerInteraction.Ignore))
-            _onTarget = hit.collider.GetComponentInParent<IDamageable>() != null;
+        {
+            var target = hit.collider.GetComponentInParent<IDamageable>();
+            _onTarget = target != null;
+            _onWeak = target is IWeakPoint part && part.IsWeakPoint;
+        }
     }
 
     /// <summary>
@@ -126,7 +133,7 @@ public class Crosshair : MonoBehaviour
             DrawCross(cx, cy, g, t, half, Mathf.Max(1f, outlineWidth * s));
         }
 
-        GUI.color = _onTarget ? targetColor : normalColor;
+        GUI.color = _onWeak ? weakColor : _onTarget ? targetColor : normalColor;
         DrawCross(cx, cy, g, t, half, 0f);
 
         GUI.color = prev;

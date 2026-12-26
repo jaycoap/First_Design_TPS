@@ -23,6 +23,7 @@ public static class SaveGame
         public double playSeconds;
         public string savedAt;   // 현지 시각 "yyyy-MM-dd HH:mm"
         public bool cleared;     // 최종 엔딩까지 봤는가
+        public int[] upgrades;   // 강화 단계(없으면 강화가 생기기 전의 저장)
     }
 
     /// <summary>저장할 수 있는 씬과 단계 이름. 씬을 추가하면 여기에 한 줄 넣는다.</summary>
@@ -30,6 +31,7 @@ public static class SaveGame
     {
         public string scene, ko, en;
         public string[] stepsKo, stepsEn;
+        public int upgrades;   // 이 씬에 올 때까지 골랐어야 할 강화 수(= 정화한 행성 수)
     }
 
     private const string BossScene = "SampleScene", Chapter2 = "Chapter2Scene", Chapter3 = "Chapter3Scene";
@@ -40,12 +42,27 @@ public static class SaveGame
         new Stage { scene = "TutorialScene", ko = "1장 — 장비 정비", en = "CH.1 — MAINTENANCE" },
         new Stage { scene = BossScene, ko = "1장 — Plant Space", en = "CH.1 — PLANT SPACE",
                     stepsKo = new[] { "도착", "디스트로이어" }, stepsEn = new[] { "ARRIVAL", "DESTROYER" } },
-        new Stage { scene = "Chapter2StoryScene", ko = "2장 — 잔향", en = "CH.2 — ECHO" },
-        new Stage { scene = Chapter2, ko = "2장 — ECHO-7", en = "CH.2 — ECHO-7",
+        new Stage { scene = "Chapter2StoryScene", ko = "2장 — 잔향", en = "CH.2 — ECHO", upgrades = 1 },
+        new Stage { scene = PlanetInfo.EchoDeck, ko = "2장 — ECHO-7 하역 갑판", en = "CH.2 — ECHO-7 DECK", upgrades = 1,
+                    stepsKo = new[] { "어두운 갑판", "비상 전력", "과거의 발자국" },
+                    stepsEn = new[] { "DARK DECK", "EMERGENCY POWER", "FOOTSTEPS OF THE PAST" } },
+        new Stage { scene = Chapter2, ko = "2장 — ECHO-7 중계실", en = "CH.2 — ECHO-7 RELAY", upgrades = 1,
                     stepsKo = new[] { "오염된 드론", "쌍둥이 결정", "중계기 방어", "디스트로이어의 잔향" },
                     stepsEn = new[] { "TAINTED DRONES", "TWIN CRYSTALS", "RELAY DEFENSE", "DESTROYER - ECHO" } },
-        new Stage { scene = "Chapter3StoryScene", ko = "최종장 — 원점", en = "FINAL — ORIGIN" },
-        new Stage { scene = Chapter3, ko = "최종장 — 둥지", en = "FINAL — THE NEST",
+        new Stage { scene = PlanetInfo.Verdia, ko = "3장 — VERDIA-3", en = "CH.3 — VERDIA-3", upgrades = 2,
+                    stepsKo = new[] { "버려진 온실", "종자 보관고", "양수장", "가시 여왕" },
+                    stepsEn = new[] { "LOST GREENHOUSE", "SEED VAULT", "PUMP STATION", "THORN MATRIARCH" } },
+        new Stage { scene = PlanetInfo.Ignis, ko = "4장 — IGNIS-4", en = "CH.4 — IGNIS-4", upgrades = 3,
+                    stepsKo = new[] { "꺼지지 않는 제련소", "냉각로", "주조 라인", "용광로의 거신" },
+                    stepsEn = new[] { "RESTLESS FOUNDRY", "COOLING PLANT", "CASTING LINE", "FORGE COLOSSUS" } },
+        new Stage { scene = PlanetInfo.Rubra, ko = "5장 — RUBRA-5", en = "CH.5 — RUBRA-5", upgrades = 4,
+                    stepsKo = new[] { "멈춘 채굴선", "무너진 갱도", "분쇄 구역", "갱도의 포식자" },
+                    stepsEn = new[] { "SILENT MINE", "COLLAPSED TUNNEL", "CRUSHER YARD", "BORE REAPER" } },
+        new Stage { scene = PlanetInfo.Glacia, ko = "6장 — GLACIA-6", en = "CH.6 — GLACIA-6", upgrades = 5,
+                    stepsKo = new[] { "얼어붙은 기록 보관소", "봉인된 기록", "기억의 방", "얼어붙은 관측자" },
+                    stepsEn = new[] { "FROZEN ARCHIVE", "SEALED RECORDS", "HALL OF MEMORY", "FROZEN OBSERVER" } },
+        new Stage { scene = "Chapter3StoryScene", ko = "최종장 — 원점", en = "FINAL — ORIGIN", upgrades = 6 },
+        new Stage { scene = Chapter3, ko = "최종장 — 둥지", en = "FINAL — THE NEST", upgrades = 6,
                     stepsKo = new[] { "둥지의 짐승", "여섯 봉인", "둥지의 수호자", "디스트로이어" },
                     stepsEn = new[] { "NEST BEASTS", "SIX SEALS", "NEST WARDEN", "DESTROYER" } },
     };
@@ -75,6 +92,19 @@ public static class SaveGame
         if (Write(Auto)) LastAutoSaveTime = Time.unscaledTime;
     }
 
+    /// <summary>지점은 그대로 두고 강화만 새로 남긴다.</summary>
+    public static void SaveProgress()
+    {
+        if (_current != null && Write(Auto)) LastAutoSaveTime = Time.unscaledTime;
+    }
+
+    /// <summary>지금 씬에 올 때까지 골랐어야 할 강화 수. 난이도(<see cref="Balance"/>)의 기준이기도 하다.</summary>
+    public static int ExpectedUpgrades()
+    {
+        int stage = FindStage(SceneManager.GetActiveScene().name);
+        return stage < 0 ? 0 : Stages[stage].upgrades;
+    }
+
     /// <summary>최종 엔딩을 봤다. '이어하기'가 끝난 이야기를 다시 가리키지 않게 표시해 둔다.</summary>
     public static void MarkCleared()
     {
@@ -89,6 +119,7 @@ public static class SaveGame
         if (_current == null) return false;
         Tick();
         _current.playSeconds = _playSeconds;
+        _current.upgrades = Upgrades.ToArray();
         _current.savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
         try
         {
@@ -139,7 +170,14 @@ public static class SaveGame
     /// <summary>처음부터 시작할 때 부른다 — 앞 판의 재시작 지점과 플레이 시간을 비운다.</summary>
     public static void BeginNew()
     {
+        GuideBook.Forget();
+        Clear();
+    }
+
+    private static void Clear()
+    {
         ClearSceneState();
+        Upgrades.Restore(null);
         _current = null;
         _playSeconds = 0;
         _mark = -1f;
@@ -149,11 +187,13 @@ public static class SaveGame
     public static void Load(Data data)
     {
         if (data == null || ScreenFader.Busy) return;
-        BeginNew();
+        Clear();   // 이미 본 안내는 이어하기에서 다시 띄우지 않는다
         _playSeconds = data.playSeconds;
+        Upgrades.Restore(data.upgrades);
         if (data.scene == BossScene) BossArrivalCutscene.SkipOnRestart = data.step > 0;
         if (data.scene == Chapter2) Chapter2Controller.Restore(data.step);
         if (data.scene == Chapter3) Chapter3Controller.Restore(data.step);
+        if (PlanetInfo.IndexOf(data.scene) >= 0) PlanetController.Restore(data.scene, data.step);
         ScreenFader.FadeToScene(data.scene);
     }
 
@@ -165,6 +205,7 @@ public static class SaveGame
         BossArrivalCutscene.SkipOnRestart = false;
         Chapter2Controller.ResetCheckpoint();
         Chapter3Controller.ResetCheckpoint();
+        PlanetController.ResetCheckpoint();
         Time.timeScale = 1f;
     }
 
@@ -210,7 +251,7 @@ public static class SaveGame
         if (!playing) return;
 
         // 2장·최종장은 단계를 스스로 알린다(ChapterController 쪽 Start). 나머지는 씬에 들어온 것이 곧 저장 지점이다.
-        if (scene.name != Chapter2 && scene.name != Chapter3)
+        if (scene.name != Chapter2 && scene.name != Chapter3 && PlanetInfo.IndexOf(scene.name) < 0)
             Reached(scene.name, scene.name == BossScene && BossArrivalCutscene.SkipOnRestart ? 1 : 0);
     }
 

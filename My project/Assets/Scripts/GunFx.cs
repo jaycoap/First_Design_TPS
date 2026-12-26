@@ -144,6 +144,11 @@ public static class GunFx
     /// <summary>트레이서용 가산 글로우 머티리얼.</summary>
     public static Material MakeTracerMaterial() => AdditiveMat;
 
+    private static Material _smokeMat;
+
+    /// <summary>먼지·연기용 알파 머티리얼.</summary>
+    public static Material MakeSmokeMaterial() => _smokeMat != null ? _smokeMat : _smokeMat = MakeMat(additive: false);
+
     /// <summary>재사용형 총구 화염 핸들. 위치/방향을 잡고 즉시 방출한다.</summary>
     public class MuzzleFx
     {
