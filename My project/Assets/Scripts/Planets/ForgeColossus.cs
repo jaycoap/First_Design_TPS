@@ -52,8 +52,8 @@ public class ForgeColossus : HumanBoss
         Coil = new Pose().Hips(30f).Back(34f).Head(-40f).Arms(46f, 20f, 30f).LegL(-98f, 112f, 12f).LegR(-88f, 108f, 12f),
         Soar = new Pose().Hips(-4f).Back(-14f).Head(20f).Arms(-160f, 22f, 40f).LegL(-60f, 86f, 8f).LegR(-20f, 60f, 8f);
 
-    public override string Hint(bool ko) => Staggered ? (ko ? "장갑이 깨졌다 — 지금 몰아쳐라" : "Armor broken. Hit it now")
-        : ko ? "장갑에 막힌다. 푸른 냉각 탱크 곁으로 끌어들인 뒤 탱크를 쏴라" : "Its armor holds. Lure it next to a blue coolant tank, then shoot the tank";
+    public override string Hint(bool ko) => Staggered ? (ko ? "장갑이 깨졌습니다. 지금입니다!" : "Armor broken. Hit it now")
+        : ko ? "장갑이 공격을 막아 냅니다. 푸른 냉각 탱크 곁으로 끌어들인 뒤 탱크를 쏘십시오." : "Its armor holds. Lure it next to a blue coolant tank, then shoot the tank";
 
     protected override void SetUpRig(HumanRig rig)
     {
@@ -123,6 +123,15 @@ public class ForgeColossus : HumanBoss
     {
         base.Animate();
         PatternFx.Motes(transform.position, 1.2f, 3.6f, Staggered ? PatternFx.Ice : Fx, K, Staggered ? 14f : 20f);
+
+        BossProp near = null;
+        foreach (var t in _tanks)
+            if (t.Ready && (near == null || (t.transform.position - transform.position).sqrMagnitude < (near.transform.position - transform.position).sqrMagnitude)) near = t;
+        if (near != null)
+        {
+            bool reach = Vector3.Distance(near.transform.position, transform.position) < TankReach * K;
+            Point(new[] { near.transform }, transform.position, 2.1f, reach ? "지금 쏘기!" : "이쪽으로 유인", reach ? "SHOOT IT NOW!" : "LURE IT HERE");
+        }
 
         if (_tileGlow == null) return;
         for (int i = 0; i < _tileGlow.Length; i++)

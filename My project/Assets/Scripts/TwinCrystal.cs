@@ -175,6 +175,17 @@ public class TwinCrystal : MonoBehaviour, IDamageable
     {
         // 협공 한 번 값(둘이서 나눠 채우므로 합쳐 초당 5). 되감는 동안에는 쉰다
         if (!PairSolved && !TimeShiftController.RewindActive && !TimeShiftController.SupportActive) PlayerStats.TrickleTimeForce(2.5f, 30f);
+        if (!PairSolved)
+        {
+            if (_twin.Broken && !Broken)
+            {
+                float left = Mathf.Max(0f, Window - (Time.time - _twin._brokenAt));
+                Coach.Tag(this, transform.position + Vector3.up * _unit * 1.6f, $"지금 이것도!  {left:0.0}", $"NOW THIS ONE!  {left:0.0}", new Color(1f, 0.85f, 0.35f), 22);
+            }
+            else if (!Broken)
+                Coach.Show("twin", "RMB G", "하나를 맡기고 다른 하나 쏘기", "Leave this to your past self, shoot the other",
+                           () => this != null ? transform.position + Vector3.up * _unit * 1.55f : (Vector3?)null, () => TimeShiftController.SupportActive);
+        }
         if (PairSolved)
         {
             if (_link != null) _link.enabled = false;

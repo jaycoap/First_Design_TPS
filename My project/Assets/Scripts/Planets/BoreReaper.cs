@@ -50,8 +50,8 @@ public class BoreReaper : HumanBoss
 
     protected override Pose Down => Stun;
 
-    public override string Hint(bool ko) => Staggered ? (ko ? "기절했다 — 지금 몰아쳐라" : "It's stunned. Hit it now")
-        : ko ? "껍질이 단단하다. 돌진 길목에 폭발통이 오도록 유인해라" : "Its shell is hard. Bait its charge through an explosive barrel";
+    public override string Hint(bool ko) => Staggered ? (ko ? "기절했습니다. 지금입니다!" : "It's stunned. Hit it now")
+        : ko ? "껍질이 단단합니다. 돌진하는 길목에 폭발통이 오도록 유인하십시오." : "Its shell is hard. Bait its charge through an explosive barrel";
 
     protected override void SetUpRig(HumanRig rig)
     {
@@ -91,6 +91,9 @@ public class BoreReaper : HumanBoss
         if (_drill != null) _drill.localRotation = _drillRest * Quaternion.Euler(0f, _drillTurn, 0f);
         if (_drillSpeed > 600f && Air > -1f && Random.value < 30f * Time.deltaTime) PatternFx.Sparks(DrillTip, transform.right, 80f, 2, 4f, Fx, K);
         if (Air > -1f) PatternFx.Motes(transform.position, 1.2f, 3f, Fx, K, 8f);
+        var ready = new List<Transform>();
+        foreach (var b in _barrels) if (b.Ready) ready.Add(b.transform);
+        Point(ready, Target.position, 1.8f, "돌진을 이쪽으로", "BAIT THE CHARGE HERE");
     }
 
     protected override IEnumerator Pattern(int index)

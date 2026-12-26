@@ -16,7 +16,7 @@ public class FinalEndingCutscene : BossEndingCutscene
                             "The Destroyer's ether is scattering.\n...It left one record behind.");
 
         StorySlides.Show("Chapter3/ch3_origin");
-        yield return new WaitForSeconds(1f);
+        yield return new WaitForSeconds(2f);
         yield return Say("", "", "기록 속에서 그것은, 무너지는 행성 앞에 무릎을 꿇고 있었다.",
                          "In the record, it was kneeling before a crumbling planet.");
         yield return Arcana("관리자 식별 부호를 확인했습니다.\n디스트로이어는… 가장 처음의 관리자였습니다.",
@@ -29,12 +29,12 @@ public class FinalEndingCutscene : BossEndingCutscene
                         "...No. My five seconds are enough.\nThese are going back where they belong.");
 
         StorySlides.Show("Chapter3/ch3_release");
-        yield return new WaitForSeconds(1f);
+        yield return new WaitForSeconds(2f);
         yield return Say("", "", "여섯 줄기의 빛이 둥지를 뚫고, 저마다의 하늘로 흩어졌다.",
                          "Six lights broke through the nest,\neach flying home to its own sky.");
 
         StorySlides.Show("Chapter3/ch3_restored");
-        yield return new WaitForSeconds(1f);
+        yield return new WaitForSeconds(2f);
         yield return Arcana("ALPHAZIA-1의 에테르 농도가 회복되고 있습니다.\n예상 복구 기간은… 석 달입니다.",
                             "ALPHAZIA-1's ether is recovering.\nEstimated time to full recovery... three months.");
         yield return Me("석 달이라. 이번엔 기다릴 만하네.\n…관리 일지, 이어서 쓰자. 아르카나.",

@@ -32,6 +32,10 @@ public abstract class Puzzle : MonoBehaviour
         GameSfx.Play(Sfx.TimeSupport, volume: 0.8f, pitch: 1.2f);
     }
 
+    /// <summary>플레이어와 spot이 같은 방에 있는가 — 안내가 벽 너머로 비치지 않게.</summary>
+    protected bool SameRoom(Vector3 spot)
+        => PlanetLevel.Current == null || PlanetLevel.Current.RoomAt(Player.position) == PlanetLevel.Current.RoomAt(spot);
+
     protected float Flat(Vector3 a, Vector3 b)
     {
         a.y = b.y;
@@ -58,6 +62,7 @@ public class PlatePuzzle : Puzzle
     private LineRenderer _link;
     private PlayerTimeGhost _ghost;
     private float _held;
+    private readonly float[] _since = { -1f, -1f }, _left = { -1f, -1f };   // 마지막으로 발판에 선 때와 내려온 때
 
     public static PlatePuzzle Spawn(PlanetLevel level, Transform player, Vector3 a, Vector3 b)
     {
@@ -81,6 +86,7 @@ public class PlatePuzzle : Puzzle
     {
         Vector3 ghost = default;
         bool hasGhost = _ghost != null && _ghost.TryGetGhostState(out ghost, out _);
+        if (!Solved) Guide(hasGhost, ghost);
         int on = 0;
         for (int i = 0; i < 2; i++)
         {
@@ -95,6 +101,34 @@ public class PlatePuzzle : Puzzle
         float a = Solved ? 0.8f : on == 1 ? 0.35f : 0.12f;
         _link.startColor = _link.endColor = new Color(Accent.r, Accent.g, Accent.b, a);
         if (_held > HoldTime) Solve();
+    }
+
+    /// <summary>발판 위에 지금 할 일을 띄운다 — 어디에 설지, 과거의 내가 언제 도착하는지.</summary>
+    private void Guide(bool hasGhost, Vector3 ghost)
+    {
+        if (_ghost == null || !SameRoom(_spots[0]) || Mathf.Min(Flat(Player.position, _spots[0]), Flat(Player.position, _spots[1])) > 9f) return;
+        if (TimeShiftController.RewindActive) { _since[0] = _since[1] = _left[0] = _left[1] = -1f; return; }
+        float now = Time.time, delay = _ghost.Delay;
+        int stood = -1;   // 과거의 내가 곧 밟아 줄(또는 밟고 있는) 발판
+        for (int i = 0; i < 2; i++)
+        {
+            bool me = Flat(Player.position, _spots[i]) < Radius;
+            if (me && _since[i] <= _left[i]) _since[i] = now;
+            if (me) _left[i] = now - 0.001f;
+            if (_since[i] > 0f && now < _left[i] + delay && _left[i] - _since[i] > 0.5f && (stood < 0 || _since[i] > _since[stood])) stood = i;
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            Vector3 at = _spots[i] + Vector3.up * 1.2f * K;
+            bool past = hasGhost && Flat(ghost, _spots[i]) < Radius;
+            if (i == stood)
+            {
+                int wait = Mathf.CeilToInt(_since[i] + delay - now);
+                Coach.Tag(_glow[i], at, wait > 0 && !past ? $"과거의 나  {wait}" : "과거의 나", wait > 0 && !past ? $"PAST SELF  {wait}" : "PAST SELF", new Color(0.6f, 0.9f, 1f), 22);
+            }
+            else if (stood >= 0) Coach.Tag(_glow[i], at, "이제 이쪽으로", "NOW STAND HERE", new Color(1f, 0.88f, 0.45f), 22);
+            else if (Flat(Player.position, _spots[i]) <= Flat(Player.position, _spots[1 - i])) Coach.Tag(_glow[i], at, "먼저 여기에", "STAND HERE FIRST", new Color(1f, 0.88f, 0.45f), 22);
+        }
     }
 }
 
@@ -152,9 +186,12 @@ public class SequencePuzzle : Puzzle
         _showing = true;
         _next = 0;
         yield return new WaitForSeconds(1f);
+        int number = 0;
         foreach (int i in _order)
         {
             _lit = i;
+            number++;
+            if (SameRoom(transform.GetChild(i).position)) Coach.Pop(transform.GetChild(i).position + Vector3.up * 2.3f * K, number.ToString(), number.ToString(), Color.white, 44, 1.1f);
             GameSfx.PlayAt(Sfx.Impact, transform.GetChild(i).position, volume: 0.9f, pitch: 0.7f + 0.2f * i);
             yield return new WaitForSeconds(0.6f);
             _lit = -1;
@@ -173,6 +210,7 @@ public class SequencePuzzle : Puzzle
         {
             _next++;
             Progress01 = (float)_next / _order.Length;
+            Coach.Pop(transform.GetChild(i).position + Vector3.up * 2.3f * K, _next.ToString(), _next.ToString(), new Color(0.6f, 1f, 0.7f), 44, 1.1f);
             GameSfx.PlayAt(Sfx.CritImpact, transform.GetChild(i).position, pitch: 0.8f + 0.15f * _next);
             if (_next == _order.Length) Solve();
             return;
@@ -187,6 +225,8 @@ public class SequencePuzzle : Puzzle
 
     private void Update()
     {
+        if (!Solved && !_showing && SameRoom(transform.GetChild(_order[0]).position))
+            Coach.Show("shoot_order", "RMB LMB", "빛난 차례대로 쏘기", "Shoot in the same order", null, () => _next > 0 || Solved);
         // 헷갈려 멈춰 있으면 다시 보여 준다
         if (!Solved && !_showing && _next == 0 && Time.time - _lastShot > 6f) StartCoroutine(Show());
         for (int i = 0; i < _glow.Length; i++)
@@ -212,6 +252,7 @@ public class PrismPuzzle : Puzzle
     private LineRenderer _beam;
     private Renderer[] _receiverGlow;
     private float _held;
+    private int _turns;
     private LevelRoom _room;
 
     /// <param name="emitterFacing">0=북, 시계 방향으로 45도 단위</param>
@@ -266,6 +307,7 @@ public class PrismPuzzle : Puzzle
         if (Solved || Time.time - q.turned < 0.28f) return;   // 연사 한 번에 여러 칸 돌지 않게
         q.turned = Time.time;
         q.facing = (q.facing + 1) % 8;
+        _turns++;
         GameSfx.PlayAt(Sfx.Reload, q.t.position, volume: 0.6f, pitch: 1.4f);
     }
 
@@ -285,6 +327,13 @@ public class PrismPuzzle : Puzzle
         {
             q.yaw = Mathf.MoveTowardsAngle(q.yaw, q.facing * 45f, 420f * Time.deltaTime);
             q.t.rotation = Quaternion.Euler(0f, q.yaw, 0f);
+        }
+
+        if (!Solved && _turns == 0 && _room.Contains(Player.position))
+        {
+            Transform near = _prisms[0].t;
+            foreach (var q in _prisms) if (Flat(Player.position, q.t.position) < Flat(Player.position, near.position)) near = q.t;
+            Coach.Show("shoot_prism", "RMB LMB", "쏘면 돌아간다", "Shoot to turn it", () => near != null ? near.position + Vector3.up * 1.9f * K : (Vector3?)null, () => _turns > 0);
         }
 
         var points = new List<Vector3> { _from };
@@ -396,7 +445,12 @@ public class TimeRift : Puzzle
         }
         if (Solved) return;
         if (TimeShiftController.RewindActive && (InRange || _rewinding)) _rewinding = true;
-        if (!_rewinding) return;
+        if (!_rewinding)
+        {
+            if (Flat(Player.position, transform.position) < 6f)
+                Coach.Show("rift", "T", "곁에서 되감기", "Rewind near it", () => InRange ? transform.position + Vector3.up * 1.7f * K : (Vector3?)null, () => _rewinding);
+            return;
+        }
 
         _w += Time.deltaTime / 2.2f;
         Progress01 = Mathf.Clamp01(_w);
@@ -423,7 +477,7 @@ public class CellPuzzle : Puzzle
         p._cell = Kit.Anchor("Cell", p.transform, cell);
         Kit.Spawn("Cell", p._cell, p.K, new Vector3(0.4f, 0.75f, 0.4f));
         Kit.Lamp(p._cell, new Vector3(0f, 0.8f, 0f), p.Accent, 4f, 2.5f, p.K);
-        Interactable.Attach(p._cell.gameObject, 1.8f * p.K, "전지 습득", "TAKE CELL", p.Take, () => !p._carried && !p.Solved).guide = "cell";
+        Interactable.Attach(p._cell.gameObject, 1.8f * p.K, "전지 습득", "TAKE CELL", p.Take, () => !p._carried && !p.Solved);
 
         var s = Kit.Anchor("Socket", p.transform, socket, socketYaw);
         Kit.Spawn("Socket", s, p.K, new Vector3(0.9f, 1.1f, 0.6f));
@@ -607,12 +661,21 @@ public class HazardGate : MonoBehaviour
             l.startWidth = l.endWidth = (on ? 0.17f + 0.03f * Mathf.Sin(Time.time * 40f + i) : 0.03f) * _k;
         }
 
-        if (!on || TimeShiftController.RewindActive || Time.time < _nextHit) return;
+        if (!Off && Flat(_player.position) < 3.5f)
+            Coach.Show("hazard", "SHIFT", "구르는 동안은 맞지 않는다", "Rolling passes through", () => this != null && !Off ? transform.position + Vector3.up * 1.3f * _k : (Vector3?)null, () => _player.GetComponent<PlayerController>().IsRolling);
+
+        if (!on || ChapterController.Locked || TimeShiftController.RewindActive || Time.time < _nextHit) return;
         Vector3 p = transform.InverseTransformPoint(_player.position) / _k;
         if (Mathf.Abs(p.z) > 0.34f || Mathf.Abs(p.x) > _half || p.y > 2.2f) return;
         var controller = _player.GetComponent<PlayerController>();
         if (controller.IsInvulnerable) return;
         _nextHit = Time.time + 0.8f;
         _player.GetComponent<IDamageable>().TakeDamage(Damage * Balance.EnemyDamage, _player.position, -transform.forward);
+    }
+
+    private float Flat(Vector3 p)
+    {
+        p.y = transform.position.y;
+        return Vector3.Distance(p, transform.position) / _k;
     }
 }

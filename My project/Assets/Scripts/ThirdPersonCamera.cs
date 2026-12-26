@@ -157,12 +157,13 @@ public class ThirdPersonCamera : MonoBehaviour
     /// 대상의 월드 높이. 거리·높이가 전부 여기에 비례하므로, 넘겨 주면 대상이 크든 작든
     /// 화면에서 같은 크기로 잡힌다. 0이면 사람 크기로 가정한다.
     /// </param>
-    public void SetCinematicFocus(Transform focus, float subjectHeight = 0f)
+    /// <param name="fromYaw">카메라가 바라볼 방향(도). 주지 않으면 뒤쪽 비스듬한 각도에서 시작한다</param>
+    public void SetCinematicFocus(Transform focus, float subjectHeight = 0f, float? fromYaw = null)
     {
         _focus = focus;
         if (subjectHeight > 1e-4f) _focusSize = subjectHeight;
         else if (focus == null) _focusSize = cinematicDefaultSubjectHeight;
-        if (focus != null) _focusAngle = _yaw + 150f; // 뒤쪽 비스듬한 각도에서 시작
+        if (focus != null) _focusAngle = fromYaw ?? _yaw + 150f; // 뒤쪽 비스듬한 각도에서 시작
     }
 
     /// <summary>
@@ -350,7 +351,7 @@ public class ThirdPersonCamera : MonoBehaviour
         // 벽 너머에 있으면 그 벽과 옆방을 감추고, 근평면을 등 뒤까지 당겨 사이에 낀 소품을 걷어 낸다.
         // 조준선은 근평면에서 출발하므로 벽에 걸리지 않고 방 안을 겨눈다.
         if (_cam == null) return;
-        float enter = level != null ? level.CutAway(desiredPos, rotation * Vector3.forward, target.position) : 0f;
+        float enter = level != null && !(_focusWeight > 0.001f && _focus != null) ? level.CutAway(desiredPos, rotation * Vector3.forward, target.position) : 0f;
         float depth = Vector3.Dot(pivot - desiredPos, rotation * Vector3.forward);
         _cam.nearClipPlane = enter > 0f ? Mathf.Clamp(enter + normalDistance * 0.02f, Mathf.Max(_near, depth - normalDistance * 0.13f), Mathf.Max(_near, depth - normalDistance * 0.07f)) : _near;
     }

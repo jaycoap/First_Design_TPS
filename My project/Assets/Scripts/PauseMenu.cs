@@ -4,15 +4,14 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>
-/// 전투 씬의 일시정지 메뉴(ESC): 계속하기 / 저장하기 / 불러오기 / 게임 안내 / 타이틀로 / 게임 종료.
+/// 전투 씬의 일시정지 메뉴(ESC): 계속하기 / 저장하기 / 불러오기 / 지난 이야기 / 게임 안내 / 타이틀로 / 게임 종료.
 /// 씬에 놓지 않아도 전투 씬이 열리면 스스로 생긴다. ESC로 장면을 건너뛰는 씬(스토리·튜토리얼·장 도입)에는 만들지 않는다.
 ///
 /// 멈춤은 timeScale 0으로 건다. 시간이 멈춰도 입력은 들어오므로, 입력을 읽는 곳은 <see cref="IsPaused"/>를 함께 본다.
 /// </summary>
 public class PauseMenu : MonoBehaviour
 {
-    /// <summary>게임이 멈춰 있는가 — 이 메뉴나 안내 카드가 떠 있다.</summary>
-    public static bool IsPaused => _paused || GuideView.CardOpen;
+    public static bool IsPaused => _paused;
     private static bool _paused;
 
     private static readonly string[] BattleScenes =
@@ -58,7 +57,7 @@ public class PauseMenu : MonoBehaviour
     private void Update()
     {
         UpdateHint();
-        if (GuideView.Open || ScreenFader.Busy || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
+        if (GuideView.Open || StoryLog.Open || ScreenFader.Busy || Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame) return;
 
         if (!_paused) SetPaused(true);
         else if (_slots.activeSelf) ShowMain();
@@ -172,11 +171,12 @@ public class PauseMenu : MonoBehaviour
         HudUI.StretchFull(dim.rectTransform, 0f);
         _root = dim.gameObject;
 
-        _main = MakePanel("Main", _korean ? "일시정지" : "PAUSED", new Vector2(520f, 642f), out _);
+        _main = MakePanel("Main", _korean ? "일시정지" : "PAUSED", new Vector2(520f, 724f), out _);
         float y = -110f;
         AddButton(_korean ? "계속하기" : "RESUME", ref y, () => SetPaused(false));
         AddButton(_korean ? "저장하기" : "SAVE", ref y, () => ShowSlots(true));
         AddButton(_korean ? "불러오기" : "LOAD", ref y, () => ShowSlots(false));
+        AddButton(_korean ? "지난 이야기" : "STORY LOG", ref y, StoryLog.Show);
         AddButton(_korean ? "게임 안내" : "GUIDE", ref y, GuideView.OpenBook);
         AddButton(_korean ? "타이틀로" : "TITLE SCREEN", ref y, GoToTitle);
         AddButton(_korean ? "게임 종료" : "QUIT", ref y, Quit);

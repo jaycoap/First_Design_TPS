@@ -36,10 +36,12 @@ public partial class PlanetController
         LaserTrap.Low(_level, Player.transform, f.At(0.52f, 0.5f), Vector3.right, 5.7f, 1.6f, 1.3f);
         LaserTrap.GapWall(_level, Player.transform, f.At(0.76f, 0.5f), Vector3.right, 5.7f, 2.4f, 1f, 1.6f);
 
-        Log(At('A', 0.5f, 0.88f), "교대 반장", "SHIFT LEAD",
+        Log(At('A', 0.5f, 0.88f), "교대 반장", "SHIFT LEAD", "ignis1",
+            ("멈추라고 말해 줄 사람이 아무도 없었던 거군.", "There was nobody left to tell them to stop."),
             ("용광로를 끄라는 명령은 끝내 오지 않았다. 그래서 우리는 계속 부었다.", "The order to shut down the furnace never came. So we kept pouring."),
             ("쇳물이 줄지 않는다. 누군가 아래에서 채우고 있다.", "The molten iron never runs low. Something below keeps filling it."));
-        Log(At('E', 0.12f, 0.88f), "교대 반장", "SHIFT LEAD",
+        Log(At('E', 0.12f, 0.88f), "교대 반장", "SHIFT LEAD", "ignis2",
+            ("큰형이라… 싸우고 싶지 않은 이름인데.", "Big Brother... That is not a name I want to fight."),
             ("거신은 원래 우리를 도우려고 빚은 인조 거인이었다. 이름도 있었다. '큰형'.", "The Colossus was a giant we forged to help us. We even had a name for him. 'Big Brother'."),
             ("큰형, 들리면… 이제 그만 쉬어.", "Big Brother, if you can hear me... you can rest now."));
     }
@@ -65,8 +67,7 @@ public partial class PlanetController
                 yield return Enter('G', 1.2f);
                 Objective("제련소 중앙 확보", "SECURE THE FOUNDRY FLOOR", "좁은 통로입니다. 등 뒤를 조심하세요.", "It's a narrow hall. Watch your back.", To('G'));
                 yield return Lockdown('G', r => { SpawnIn<EtherLurker>(r, 2); SpawnIn<EtherCrawler>(r, 1); }, r => { SpawnIn<EtherLurker>(r, 3); SpawnIn<EtherCrawler>(r, 2); });
-                Unlock("GE");
-                RadioArcana("용광로 문은 과열로 잠겨 있습니다. 냉각로를 먼저 돌려야 합니다.", "The furnace door is locked by overheating. Restart the cooling plant first.");
+                yield return Reveal("GE", ("용광로 문은 과열로 잠겨 있습니다. 냉각로를 먼저 돌려야 합니다.", "The furnace door is locked by overheating. Restart the cooling plant first."));
                 break;
 
             case 1:
@@ -81,7 +82,7 @@ public partial class PlanetController
                 yield return Wait(sw);
                 DissolveAll();
                 yield return Lockdown('E', r => { SpawnIn<EtherCrawler>(r, 2); SpawnIn<EtherDrone>(r, 2); });
-                Unlock("GF");
+                yield return Reveal("GF");
                 RadioMe("한결 시원해졌어. 다음은?", "That's cooler already. What's next?");
                 RadioArcana("용광로 문을 열 전지가 주조 라인 끝에 있습니다. 절단 광선이 아직 작동 중입니다.", "The cell for the furnace door is at the end of the casting line. The cutting beams are still live.");
                 break;
@@ -106,8 +107,7 @@ public partial class PlanetController
                     yield return null;
                 }
                 DissolveAll();
-                Unlock("GH");
-                RadioArcana("용광로 문이 열렸습니다. 안쪽 열원이… 걸어 다닙니다.", "The furnace door is open. The heat source inside... is walking.");
+                yield return Reveal("GH", ("용광로 문이 열렸습니다. 안쪽 열원이… 걸어 다닙니다.", "The furnace door is open. The heat source inside... is walking."));
                 break;
             }
 
@@ -133,6 +133,6 @@ public partial class PlanetController
                             "IGNIS-4's ether is returning to its core. Two anchor signals.\nThe chimneys... are cooling for the first time.");
         yield return Arcana("다음은 채굴 행성 RUBRA-5입니다.\n지하에서 규칙적인 진동이 잡힙니다. 지진은 아닙니다.",
                             "Next is the mining world, RUBRA-5.\nI'm reading a steady tremor underground. It isn't an earthquake.");
-        yield return Leave(PlanetInfo.Rubra, "5장\n\nRUBRA-5\n멈춘 채굴선", "CHAPTER 5\n\nRUBRA-5\nTHE SILENT MINE");
+        yield return SetSail(VoyageRoute.ToRubra);
     }
 }

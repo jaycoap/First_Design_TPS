@@ -15,9 +15,6 @@ public abstract class ChapterController : MonoBehaviour
     /// <summary>대사가 나오는 중이라 조작을 잠가야 하는가.</summary>
     public static bool Locked => Active != null && Active.Talking;
 
-    [Tooltip("대사를 넘기지 않아도 이 시간(초)이 지나면 다음으로 넘어간다")]
-    [SerializeField] private float lineAutoAdvance = 9f;
-
     protected PlayerController Player { get; private set; }
     protected PlayerStats Stats { get; private set; }
     protected ArenaWall Arena { get; private set; }
@@ -37,6 +34,9 @@ public abstract class ChapterController : MonoBehaviour
     public abstract bool ShowObjective { get; }
     public abstract string BossName { get; }
     public abstract void GetStepText(bool korean, out string title, out string body);
+
+    /// <summary>안내판이 접혀 있어도 늘 보여야 하는 한 줄(남은 시간). 없으면 null.</summary>
+    public virtual string LiveText(bool korean) => null;
 
     protected virtual void Awake() => Active = this;
 
@@ -153,7 +153,7 @@ public abstract class ChapterController : MonoBehaviour
     protected IEnumerator Say(string whoKo, string whoEn, string ko, string en)
     {
         Talking = true;
-        yield return CutsceneDialogue.Say(whoKo, whoEn, ko, en, lineAutoAdvance);
+        yield return CutsceneDialogue.Say(whoKo, whoEn, ko, en);
         CutsceneDialogue.Hide();
     }
 }

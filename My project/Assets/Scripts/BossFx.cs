@@ -779,6 +779,7 @@ public static class BossFx
             float len = dir.magnitude;
             if (len < 1e-5f) { Hide(); return; }
             dir /= len;
+            Coach.WarnLane(from, dir, len, halfWidth, alpha);
 
             _band.Shown = true;
 

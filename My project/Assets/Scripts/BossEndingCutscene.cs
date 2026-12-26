@@ -10,15 +10,6 @@ using UnityEngine;
 /// </summary>
 public class BossEndingCutscene : MonoBehaviour
 {
-    [Tooltip("엔딩 대사가 끝나면 넘어갈 씬 — 2장 도입")]
-    [SerializeField] private string nextScene = "Chapter2StoryScene";
-
-    [Tooltip("대사를 넘기지 않아도 이 시간(초)이 지나면 다음으로 넘어간다 — 긴 대사가 있어 넉넉히")]
-    [SerializeField] private float lineAutoAdvance = 8f;
-
-    [Tooltip("검은 화면에 장 제목을 띄워 두는 시간(초)")]
-    [SerializeField] private float chapterTitleTime = 2.2f;
-
     /// <param name="escapePoint">보스가 달아난 자리 — 대화 동안 플레이어가 그쪽을 바라본다</param>
     public virtual IEnumerator Run(Vector3 escapePoint)
     {
@@ -37,8 +28,7 @@ public class BossEndingCutscene : MonoBehaviour
         CutsceneDialogue.Hide();
         yield return UpgradeMenu.Offer(SaveGame.ExpectedUpgrades() + 1);
 
-        ScreenFader.FadeToScene(nextScene, "2장\n\n잔 향", "CHAPTER 2\n\nECHO",
-            chapterTitleTime, fadeOut: 1.8f, hold: 0.4f, fadeIn: 1.4f);
+        Voyage.Depart(VoyageRoute.ToEcho);
     }
 
     protected static void FacePlayerTo(Vector3 point)
@@ -50,7 +40,7 @@ public class BossEndingCutscene : MonoBehaviour
     protected IEnumerator Me(string ko, string en) => Say("나", "ME", ko, en);
     protected IEnumerator Arcana(string ko, string en) => Say("아르카나", "ARCANA", ko, en);
     protected IEnumerator Say(string whoKo, string whoEn, string ko, string en)
-        => CutsceneDialogue.Say(whoKo, whoEn, ko, en, lineAutoAdvance);
+        => CutsceneDialogue.Say(whoKo, whoEn, ko, en);
 
     private void OnDisable() => CutsceneDialogue.Hide();
 }

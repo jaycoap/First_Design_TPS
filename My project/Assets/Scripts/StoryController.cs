@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 /// 스토리 맵 위에 Player·카메라와 함께 배치해 둔다.
 ///
 /// 진행 방식은 단순하다: 대사(<see cref="Beats"/>)를 순서대로 띄우고, 플레이어가 입력하면
-/// 다음으로 넘어간다. 조작(이동·사격·시간 능력)은 대사가 끝날 때까지 잠근다 — 보스 등장
+/// 다음으로 넘어간다(<see cref="LineReader"/>). 조작(이동·사격·시간 능력)은 대사가 끝날 때까지 잠근다 — 보스 등장
 /// 컷신이 <see cref="BossController.CutsceneActive"/>로 잠그는 것과 같은 이유다. 전개를
 /// 보고 있는 동안 캐릭터가 화면 밖으로 걸어 나가거나 허공에 총을 쏘면 몰입이 깨진다.
 /// </summary>
@@ -40,10 +40,6 @@ public class StoryController : MonoBehaviour
 
     [Tooltip("이 대사들이 끝나면 넘어갈 씬 이름 — 전투 튜토리얼 맵")]
     [SerializeField] private string nextScene = "TutorialScene";
-
-    [Tooltip("대사가 뜬 직후 이 시간(초) 동안은 입력을 받지 않는다 — 이전 화면의 클릭이 그대로 씹혀 " +
-             "한 번에 두 마디가 넘어가는 것을 막는다.")]
-    [SerializeField] private float beatGuardTime = 0.35f;
 
     [Tooltip("마지막 대사 다음, 씬을 넘기기 전의 여백(초)")]
     [SerializeField] private float finishDelay = 0.8f;
@@ -111,7 +107,7 @@ public class StoryController : MonoBehaviour
     };
 
     private int _index = -1;
-    private float _shownAt;
+    private readonly LineReader _reader = new LineReader();
     private bool _locked;
 
     private void Awake()
@@ -139,20 +135,16 @@ public class StoryController : MonoBehaviour
         }
 
         if (_index >= Beats.Length) return;   // Finish() 대기 중(마지막 대사 이후 여백)
-        if (Time.time - _shownAt < beatGuardTime) return;
-
-        bool advance = (Keyboard.current != null &&
-                        (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.eKey.wasPressedThisFrame))
-                    || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
-        if (advance) NextBeat();
+        if (_reader.Step(click: true)) NextBeat();
     }
 
     private void NextBeat()
     {
         _index++;
-        _shownAt = Time.time;
-
-        if (_index >= Beats.Length) Invoke(nameof(Finish), finishDelay);
+        if (_index >= Beats.Length) { Invoke(nameof(Finish), finishDelay); return; }
+        var b = Beats[_index];
+        _reader.Begin(b.speakerKorean, b.textKorean);
+        StoryLog.Add(b.speakerKorean, b.speakerEnglish, b.textKorean, b.textEnglish);
     }
 
     /// <summary>
@@ -171,6 +163,11 @@ public class StoryController : MonoBehaviour
 
     /// <summary>지금 보여 줄 대사가 있는가(마지막 대사를 넘긴 뒤의 여백 동안은 false).</summary>
     public bool HasBeat => _index >= 0 && _index < Beats.Length;
+
+    /// <summary>글자가 나타난 몫(0~1).</summary>
+    public float Shown01 => _reader.Shown01;
+    /// <summary>화자의 한국어 이름(얼굴을 찾는 열쇠).</summary>
+    public string Speaker => HasBeat ? Beats[_index].speakerKorean : "";
 
     public int BeatNumber => _index + 1;
     public int BeatTotal => Beats.Length;

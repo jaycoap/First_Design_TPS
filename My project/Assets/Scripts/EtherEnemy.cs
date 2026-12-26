@@ -84,12 +84,23 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
         bool attack = !BossController.CutsceneActive && !StoryController.StoryActive && !TimeShiftController.RewindActive;
         if (!attack) CancelAttack();
         Tick(attack);
-        // 처음 마주친 적 — 공격 예고 읽는 법, 이어서 부위별 피해를 알려 준다
-        if (attack && !(this is MinionBoss) && Time.time - _born > 1.2f && FlatDistance(transform.position) < 9f * K && CanSee(BodyCenter, Target.position + Vector3.up * Unit * 0.5f)
-            && !GuideView.TryShow("danger") && Time.time - _born > 4f) GuideView.TryShow("weak");
+        // 처음 마주친 적 — 머리를 짚어 준다
+        if (attack && !(this is MinionBoss) && Time.time - _born > 1.2f && FlatDistance(transform.position) < 9f * K && CanSee(BodyCenter, Target.position + Vector3.up * Unit * 0.5f)) Coach.Weak(this, WeakSpot);
     }
 
     private float _born;
+    private Collider _weakSpot;
+
+    /// <summary>약점 부위의 콜라이더(없으면 몸통).</summary>
+    private Collider WeakSpot
+    {
+        get
+        {
+            if (_weakSpot == null)
+                foreach (var p in GetComponentsInChildren<BodyPart>()) if (p.IsWeakPoint) { _weakSpot = p.GetComponent<Collider>(); break; }
+            return _weakSpot != null ? _weakSpot : _collider;
+        }
+    }
 
     /// <summary>지금 공격을 시작해도 되는가. 되면 다른 적의 차례를 gap초 뒤로 미룬다.</summary>
     protected static bool TakeAttackTurn(float gap)

@@ -9,7 +9,7 @@ public class Chapter3Opening : ChapterOpening
     protected override IEnumerator Play()
     {
         StorySlides.Show("Chapter3/ch3_approach", 0f);
-        yield return new WaitForSeconds(1.2f);
+        yield return new WaitForSeconds(2f);
         yield return Say("", "",
             "네 개의 닻이 가리킨 곳.\n별빛마저 희미한 곳에, 그것이 떠 있었다.",
             "The place all four anchors pointed to.\nThere it was, where even starlight grows faint.");

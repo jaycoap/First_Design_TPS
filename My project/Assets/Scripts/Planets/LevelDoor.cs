@@ -25,6 +25,8 @@ public class LevelDoor : MonoBehaviour
     /// <summary>전투가 끝날 때까지 잠깐 봉쇄한 문.</summary>
     public bool Sealed { get; set; }
     public bool IsOpen => _open > 0.5f;
+    /// <summary>이야기 장면에서 열린 모습을 보여 주는 중.</summary>
+    public bool Presented { get; set; }
     /// <summary>열 수 없는 문인가.</summary>
     public bool Shut => Locked || Sealed;
 
@@ -98,7 +100,7 @@ public class LevelDoor : MonoBehaviour
         to.y = 0f;
         // 문턱에 서 있는 동안에는 봉쇄돼도 끼지 않게 열어 둔다
         bool inside = to.sqrMagnitude < 1.1f * 1.1f * _k * _k;
-        bool want = shut ? inside && _open > 0.5f : to.sqrMagnitude < OpenRange * OpenRange * _k * _k || Chaser();
+        bool want = shut ? inside && _open > 0.5f : to.sqrMagnitude < OpenRange * OpenRange * _k * _k || Presented || Chaser();
         if (want != _wasOpening)
         {
             _wasOpening = want;

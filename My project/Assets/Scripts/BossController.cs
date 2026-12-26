@@ -643,8 +643,6 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
         float dist = flat.magnitude;
         Vector3 dir = dist > 1e-4f ? flat / dist : transform.forward;
 
-        if (!CutsceneActive && !StoryController.StoryActive) GuideView.TryShow("danger");
-
         // 공격/텔레포트 중엔 코루틴이 몸을 제어한다(제자리 유지 + 중력만)
         if (_busy) return;
 

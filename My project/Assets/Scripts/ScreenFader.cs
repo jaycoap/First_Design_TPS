@@ -72,7 +72,8 @@ public class ScreenFader : MonoBehaviour
         _message.horizontalOverflow = HorizontalWrapMode.Wrap;
         _message.verticalOverflow = VerticalWrapMode.Overflow;
         _message.raycastTarget = false;
-        _message.text = korean ? ko : (string.IsNullOrEmpty(en) ? ko : en);
+        _message.supportRichText = true;
+        _message.text = Titled(korean ? ko : (string.IsNullOrEmpty(en) ? ko : en));
         _message.color = new Color(0.75f, 0.9f, 1f, 0f);
         var rt = _message.rectTransform;
         rt.anchorMin = Vector2.zero;
@@ -87,9 +88,22 @@ public class ScreenFader : MonoBehaviour
         scaler.matchWidthOrHeight = 0.5f;
     }
 
+    /// <summary>"3장\n\nVERDIA-3\n버려진 온실"처럼 빈 줄로 나뉜 문구는 장 번호·큰 제목·부제로 나눠 크기를 달리한다.</summary>
+    private static string Titled(string text)
+    {
+        int gap = text.IndexOf("\n\n", System.StringComparison.Ordinal);
+        if (gap < 0) return text;
+        string rest = text.Substring(gap + 2);
+        int line = rest.IndexOf('\n');
+        string big = line < 0 ? rest : rest.Substring(0, line), small = line < 0 ? "" : rest.Substring(line);
+        // 큰 글자로는 한 줄에 담기지 않는 문장(엔딩 인사)은 그대로 둔다
+        if (big.Length > 22) return $"<size=64><b>{text.Substring(0, gap)}</b></size>\n\n{rest}";
+        return $"<size=30>{text.Substring(0, gap)}</size>\n<size=84><b>{big}</b></size><size=34>{small}</size>";
+    }
+
     private IEnumerator ShowMessage()
     {
-        const float fade = 0.8f;
+        const float fade = 1f;
         var c = _message.color;
         for (float t = 0f; t < fade; t += Time.unscaledDeltaTime)
         {

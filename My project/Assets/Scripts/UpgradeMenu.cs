@@ -24,7 +24,6 @@ public class UpgradeMenu : MonoBehaviour
             var menu = new GameObject("UpgradeMenu").AddComponent<UpgradeMenu>();
             menu.Build(expected - Upgrades.Total);
             Open = true;
-            yield return GuideView.Show("upgrade");
             while (!menu._picked) yield return null;
             yield return new WaitForSecondsRealtime(0.25f);
             Destroy(menu.gameObject);

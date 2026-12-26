@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 게임 안내의 내용과 '이미 본 안내'의 기록. 처음 겪는 순간에 카드(<see cref="GuideView"/>)로 한 번 보여 주고,
-/// 일시정지 메뉴와 타이틀의 '게임 안내'에서 언제든 다시 읽는다. 새 게임을 시작하면 다시 처음부터 안내한다.
+/// 게임 안내의 내용과 '이미 익힌 것'의 기록. 플레이 중에는 <see cref="Coach"/>가 그 자리에서 해 보게 하고,
+/// 글로 된 설명은 일시정지 메뉴와 타이틀의 '게임 안내'(<see cref="GuideView"/>)에서 읽는다.
+/// 새 게임을 시작하면 다시 처음부터 안내한다.
 /// 글 속의 [키]는 화면에서 강조색으로 바뀐다.
 /// </summary>
 public static class GuideBook
@@ -39,8 +40,8 @@ public static class GuideBook
           "푸른 형체는 5초 전의 나입니다. 내 움직임을 그대로 따라옵니다.\n[T] 시간역행. 나와 적을 함께 몇 초 전으로 되감습니다.\n[G] 시간공명. 겨눈 적을 과거의 내가 함께 쏩니다.\n타임포스는 시간이 지나거나 적을 맞히면 차오릅니다.",
           "The blue figure is you, five seconds ago. It repeats your every move.\n[T] Rewind. Takes you and your enemies back a few seconds.\n[G] Resonance. Your past self fires at the enemy you aim at.\nTime Force refills over time and when you hit enemies."),
         T("log", "음성 기록", "VOICE LOGS",
-          "노란 빛을 내는 녹음기는 이곳에 있던 사람들이 남긴 기록입니다.\n가까이에서 [E]를 누르면 들을 수 있고, 듣는 동안에도 움직일 수 있습니다.\n듣지 않아도 진행할 수 있지만, 행성에 무슨 일이 있었는지 알 수 있습니다.",
-          "Recorders with a yellow light were left by the people who lived here.\nPress [E] nearby to listen. You can keep moving while it plays.\nThey are optional, but they tell you what happened to the planet."),
+          "노란 빛을 내는 녹음기는 이곳에 있던 사람들이 남긴 기록입니다.\n가까이에서 [E]를 누르면 그날의 장면이 펼쳐집니다. 싸우는 중에는 들을 수 없습니다.\n듣지 않아도 진행할 수 있지만, 행성에 무슨 일이 있었는지 알 수 있습니다.",
+          "Recorders with a yellow light were left by the people who lived here.\nPress [E] nearby to see that day again. You can't listen during a fight.\nThey are optional, but they tell you what happened to the planet."),
         T("cell", "에너지 전지", "POWER CELLS",
           "전력이 끊긴 문은 전지를 소켓에 넣어야 열립니다.\n전지 앞에서 [E]로 습득하고, 소켓 앞에서 다시 [E]로 장착하세요.\n들고 있는 동안에도 평소처럼 싸울 수 있습니다.",
           "Doors without power need a cell in their socket.\nPress [E] to take the cell, then [E] again at the socket.\nYou can fight as usual while holding it."),
@@ -57,7 +58,7 @@ public static class GuideBook
 
     public static Topic Find(string id) => System.Array.Find(Topics, t => t.id == id);
 
-    // ---------- 본 안내 ----------
+    // ---------- 익힌 것 ----------
 
     private const string Key = "guide.seen";
     private static HashSet<string> _seen;

@@ -66,7 +66,7 @@ public class ThornMatriarch : PsychicBoss
     }
 
     public override string Hint(bool ko) => !Shielded ? base.Hint(ko)
-        : ko ? "이어진 두 꽃봉오리를 G 협공으로 함께 부수면 보호막이 걷힌다" : "Break both linked bulbs together with G to drop the shield";
+        : ko ? "이어진 두 꽃봉오리가 보호막을 만들고 있습니다. 과거의 관리자님과 함께 부수십시오." : "Two linked bulbs feed that shield. Break them together with your past self.";
 
     protected override void Animate()
     {

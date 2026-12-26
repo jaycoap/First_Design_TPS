@@ -21,7 +21,8 @@ public partial class PlanetController
         EchoPower(step >= 2 ? 1f : 0.22f);
         // 갑판 통로의 방전 — 전력이 돌아오면 함께 살아난다
         if (step >= 2) EchoSparks();
-        Log(At('A', 0.12f, 0.5f), "정비사", "TECHNICIAN",
+        Log(At('A', 0.12f, 0.5f), "정비사", "TECHNICIAN", "echo",
+            ("셋이 들어가서, 셋이 아닌 게 나왔다고…", "Three went in, and what came out was not three people..."),
             ("하역 갑판 정비 기록, 마지막 날. 드론들이 말을 듣지 않는다.", "Loading deck log, final day. The drones have stopped listening."),
             ("동료 셋이 환기구 청소를 하러 들어갔다. …나온 건 셋이 아니었다.", "Three of us went in to clean the vents. ...What came out wasn't three people."));
     }
@@ -64,7 +65,7 @@ public partial class PlanetController
                           "두 팔을 치켜들면 곧 달려듭니다. 옆으로 구르세요.\n다리를 쏘면 한동안 느려집니다.",
                           "When one raises its arms, it is about to lunge. Roll aside.\nShoot the legs to slow it down.", To('F'));
                 yield return Lockdown('F', r => SpawnIn<EtherLurker>(r, 2), r => SpawnIn<EtherLurker>(r, 3));
-                Unlock("DG FD");
+                yield return Reveal("DG FD");
                 RadioMe("이게… 사람이었다고?", "These... used to be people?");
                 break;
 
@@ -110,8 +111,8 @@ public partial class PlanetController
                     yield return Wait(plates);
                     Solved.Add("echo_plates");
                 }
-                Unlock("DE");
                 DissolveAll();
+                yield return Reveal("DE");
 
                 Objective("중계실로 가는 승강기", "LIFT TO THE RELAY ROOM",
                           "방전이 멎는 틈에 통로를 지나가세요.\n구르는 동안에는 방전에 맞지 않습니다.",
@@ -140,6 +141,8 @@ public partial class PlanetController
                         "Something's humming up there. Drones?");
         yield return Arcana("중계실에 도착합니다. 전투를 준비하십시오.",
                             "Arriving at the relay room. Prepare for combat.");
-        yield return Leave("Chapter2Scene", "ECHO-7\n\n중계실", "ECHO-7\n\nRELAY ROOM", upgrade: false);
+        CutsceneDialogue.Hide();
+        Talking = true;
+        ScreenFader.FadeToScene("Chapter2Scene", "ECHO-7\n\n중계실", "ECHO-7\n\nRELAY ROOM", 3.4f, fadeOut: 1.4f, hold: 0.4f, fadeIn: 1.4f);
     }
 }

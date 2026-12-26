@@ -44,6 +44,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Chapter3Scene.unity
     guid: 36a698d6e56c27f4cba4fbb5198e00e1
+  - enabled: 1
+    path: Assets/Scenes/VoyageScene.unity
+    guid: 8215810c74809cc4da44be168c06f720
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

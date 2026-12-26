@@ -63,9 +63,11 @@ public partial class PlanetController : ChapterController
     {
         title = korean ? _titleKo : _titleEn;
         body = korean ? _bodyKo : _bodyEn;
-        string extra = _extra?.Invoke(korean);
+        string extra = LiveText(korean);
         if (!string.IsNullOrEmpty(extra)) body += "\n" + extra;
     }
+
+    public override string LiveText(bool korean) => _extra?.Invoke(korean);
 
     // ---------- 준비 ----------
 
@@ -308,16 +310,63 @@ public partial class PlanetController : ChapterController
     private void RadioArcana(string ko, string en) => Radio("아르카나", "ARCANA", ko, en);
     private void RadioMe(string ko, string en) => Radio("나", "ME", ko, en);
 
+    /// <summary>쓰러뜨리지 않은 적이 있는가.</summary>
+    private bool Fighting => CountDead() < Enemies.Count;
+
+    private readonly Dictionary<string, float> _hintNext = new Dictionary<string, float>();
+
+    /// <summary>하수인과 싸우는 동안 상황이 바뀌면 아르카나가 할 일을 말해 준다. 같은 말은 한동안 되풀이하지 않는다.</summary>
+    private void SpeakHint()
+    {
+        if (_boss == null || _boss.IsDead || Talking || Stats.IsDead) return;
+        string ko = _boss.Hint(true);
+        if (string.IsNullOrEmpty(ko) || (_hintNext.TryGetValue(ko, out float next) && Time.time < next)) return;
+        _hintNext[ko] = Time.time + 30f;
+        RadioLine.Show("아르카나", "ARCANA", ko, _boss.Hint(false));
+    }
+
     private void TickRadio()
     {
-        if (Talking || _boss != null || Time.time < _radioGap || _radio.Count == 0) return;
+        // 싸우는 동안에는 읽을 겨를이 없다 — 무리를 모두 쓰러뜨린 뒤에 들려준다
+        if (Talking || _boss != null || Time.time < _radioGap || _radio.Count == 0 || Fighting) return;
         var (whoKo, whoEn, ko, en) = _radio.Dequeue();
         RadioLine.Show(whoKo, whoEn, ko, en);
         _radioGap = RadioLine.Until + 0.35f;
     }
 
-    /// <summary>주워 들을 수 있는 음성 기록. 진행과는 상관없는 이야기 조각이다.</summary>
-    private void Log(Vector3 at, string whoKo, string whoEn, params (string ko, string en)[] lines)
+    /// <summary>잠긴 문을 열 때 — 카메라가 그 문을 비추는 동안 이야기를 나누고 돌아온다. 다음에 갈 곳을 눈으로 보여 준다.</summary>
+    private IEnumerator Reveal(string pairs, params (string ko, string en)[] arcana)
+    {
+        while (_remembering || Stats.IsDead || TimeShiftController.RewindActive) yield return null;
+        Talking = true;
+        string first = pairs.Split(' ')[0];
+        var door = _level.Door(first[0], first[1]);
+        // 플레이어가 다가갈 쪽에서 바라본다
+        var way = _level.Path(Player.transform.position, door.transform.position);
+        Vector3 before = way.Count > 2 ? way[way.Count - 2] : Player.transform.position;
+        Vector3 look = door.transform.forward;
+        if (Vector3.Dot(door.transform.position - before, look) < 0f) look = -look;
+        Player.ScriptedFace(door.transform.position);
+        var cam = Camera.main.GetComponent<ThirdPersonCamera>();
+        cam.SetCinematicFocus(door.transform, 2.4f * K, Quaternion.LookRotation(look).eulerAngles.y);
+        yield return new WaitForSeconds(1.3f);
+        Unlock(pairs);
+        door.Presented = true;
+        yield return new WaitForSeconds(1f);
+        foreach (var (ko, en) in arcana) yield return Arcana(ko, en);
+        cam.SetCinematicFocus(null);
+        yield return new WaitForSeconds(0.7f);
+        door.Presented = false;
+        Talking = false;
+    }
+
+    private bool _remembering;
+
+    /// <summary>
+    /// 음성 기록. 들으면 그날의 장면이 화면에 펼쳐지고, 끝나면 '나'가 한마디를 남긴다.
+    /// 진행과는 상관없는 이야기 조각이다. 싸우는 중에는 들을 수 없다.
+    /// </summary>
+    private void Log(Vector3 at, string whoKo, string whoEn, string memory, (string ko, string en) thought, params (string ko, string en)[] lines)
     {
         Clear(at);
         var t = Kit.Anchor("Log", _level.root, at);
@@ -333,8 +382,24 @@ public partial class PlanetController : ChapterController
             heard = true;
             lamp.enabled = false;
             GameSfx.Play(Sfx.Reload, volume: 0.6f, pitch: 1.6f);
-            foreach (var (ko, en) in lines) Radio(whoKo, whoEn, ko, en);
-        }, () => !heard).guide = "log";
+            StartCoroutine(Remember(whoKo, whoEn, memory, thought, lines));
+        }, () => !heard && !Fighting && _extra == null);   // 남은 시간을 재는 중에도 멈춰 세우지 않는다
+    }
+
+    private IEnumerator Remember(string whoKo, string whoEn, string memory, (string ko, string en) thought, (string ko, string en)[] lines)
+    {
+        _remembering = Talking = true;
+        string path = "Story/memory_" + memory;
+        bool picture = HasSlide(path);
+        if (picture)
+        {
+            StorySlides.Show(path, 1.2f);
+            yield return new WaitForSeconds(2f);
+        }
+        foreach (var (ko, en) in lines) { yield return Say(whoKo, whoEn, ko, en); Talking = true; }
+        if (picture) yield return StorySlides.Hide(1f);
+        yield return Me(thought.ko, thought.en);
+        _remembering = Talking = false;
     }
 
     // ---------- 전투 ----------
@@ -430,7 +495,6 @@ public partial class PlanetController : ChapterController
         while (!p.Solved || Stats.IsDead)
         {
             Progress01 = p.Progress01;
-            if (!(p is CellPuzzle) && Playing && PlayerRoom != null && _goal != null && PlayerRoom == _level.RoomAt(_goal())) GuideView.TryShow("puzzle");
             yield return null;
         }
         Progress01 = 1f;
@@ -473,6 +537,7 @@ public partial class PlanetController : ChapterController
         var room = _level[id];
         bool retry = _bossSeen == _info.scene;
         yield return Enter(id, 2.2f);
+        while (_remembering) yield return null;
         DissolveAll();
         Seal(room, true);
         Talking = true;
@@ -490,7 +555,6 @@ public partial class PlanetController : ChapterController
             yield return new WaitForSeconds(0.7f);
             _bossSeen = _info.scene;
         }
-        yield return GuideView.Show("boss");
         Stats.Heal(Stats.MaxHealth);
         GrantTimeForce(60f);
         foreach (var l in room.lamps) l.GetComponent<LampFlicker>().Alarm = false;
@@ -547,16 +611,16 @@ public partial class PlanetController : ChapterController
         string path = $"Planets/{_info.key}_{name}";
         if (!HasSlide(path)) yield break;
         StorySlides.Show(path, name == "arrive" ? 0f : 1f);
-        yield return new WaitForSeconds(1f);
+        yield return new WaitForSeconds(2f);   // 말이 나오기 전에 그림을 볼 틈
     }
 
     /// <summary>다음 장으로. 넘어가기 전에 강화를 하나 고른다.</summary>
-    private IEnumerator Leave(string scene, string titleKo, string titleEn, bool upgrade = true)
+    private IEnumerator SetSail(int route)
     {
         CutsceneDialogue.Hide();
-        if (upgrade) yield return UpgradeMenu.Offer(SaveGame.ExpectedUpgrades() + 1);
+        yield return UpgradeMenu.Offer(SaveGame.ExpectedUpgrades() + 1);
         Talking = true;
-        ScreenFader.FadeToScene(scene, titleKo, titleEn, 2.6f, fadeOut: 1.4f, hold: 0.4f, fadeIn: 1.4f);
+        Voyage.Depart(route);
     }
 
     // ---------- 매 프레임 ----------
@@ -585,7 +649,8 @@ public partial class PlanetController : ChapterController
         var kb = Keyboard.current;
         Interactable.Tick(Player.transform.position, active, kb != null && kb.eKey.wasPressedThisFrame);
         TickRadio();
-        if (Playing && _goal != null && _boss == null && !GuideView.TryShow("path") && Interactable.Current?.guide is string topic) GuideView.TryShow(topic);
+        SpeakHint();
+        if (Playing) ShowTheWay();
         if (active && kb != null && kb.vKey.wasPressedThisFrame && _goal != null && _boss == null)
         {
             _pathUntil = Time.time + 5f;
@@ -594,15 +659,43 @@ public partial class PlanetController : ChapterController
         DrawPath();
     }
 
+    private Vector3 _lastGoal;
+    private string _lastTitle;
+
+    /// <summary>
+    /// 목표가 새로 생기거나 옮겨 가면 길을 한 번 그려 보여 주고, 한참 헤매면 다시 그려 준다.
+    /// 쓸 수 있는 물건이 가까이 있으면 멀리서도 보이게 이름을 띄운다.
+    /// </summary>
+    private void ShowTheWay()
+    {
+        var thing = Interactable.Current == null ? Interactable.Nearby(Player.transform.position, 3.6f) : null;
+        if (thing != null && _level.RoomAt(thing.transform.position) == PlayerRoom)
+            Coach.Tag(thing, thing.PromptAt, "◇ " + thing.Prompt(true), "◇ " + thing.Prompt(false), _info.accent, 17);
+
+        if (_goal == null || _boss != null || Fighting) return;
+        Vector3 goal = _goal();
+        if (_lastTitle != _titleKo || (goal - _lastGoal).magnitude > 1.5f * K || Time.time > _pathUntil + 40f)
+        {
+            _lastTitle = _titleKo;
+            _lastGoal = goal;
+            _pathUntil = Mathf.Max(_pathUntil, Time.time + 6f);
+        }
+        else if (Time.time > _pathUntil + 1.5f && PlayerRoom != _level.RoomAt(goal))
+            Coach.Show("path", "V", "길 다시 보기", "Show the way again", null, () => Keyboard.current != null && Keyboard.current.vKey.isPressed);
+    }
+
+    private LineRenderer _beacon;
+
     private void DrawPath()
     {
         if (_path == null)
         {
             _path = Kit.Line(_level.root, "Path", 0.24f * K, _info.accent);
             _path.enabled = false;
+            _beacon = Kit.Line(_level.root, "Beacon", 0.16f * K, _info.accent);
         }
-        bool on = Time.time < _pathUntil && _goal != null && _boss == null && !Talking;
-        _path.enabled = on;
+        bool on = Time.time < _pathUntil && _goal != null && _boss == null && !Talking && !Fighting;
+        _path.enabled = _beacon.enabled = on;
         if (!on) return;
         var points = _level.Path(Player.transform.position, _goal());
         _path.positionCount = points.Count;
@@ -611,6 +704,12 @@ public partial class PlanetController : ChapterController
         float a = Mathf.Clamp01(_pathUntil - Time.time) * (0.8f + 0.2f * Mathf.Sin(Time.time * 6f));
         _path.startColor = new Color(_info.accent.r, _info.accent.g, _info.accent.b, a * 0.7f);
         _path.endColor = new Color(_info.accent.r, _info.accent.g, _info.accent.b, a);
+        // 목표 자리에 서는 빛기둥
+        Vector3 end = points[points.Count - 1];
+        _beacon.SetPosition(0, end + Vector3.up * 0.1f * K);
+        _beacon.SetPosition(1, end + Vector3.up * 3f * K);
+        _beacon.startColor = _path.endColor;
+        _beacon.endColor = new Color(_info.accent.r, _info.accent.g, _info.accent.b, 0f);
     }
 
     protected override void OnDestroy()

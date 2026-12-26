@@ -6,9 +6,6 @@ using UnityEngine.InputSystem;
 public abstract class ChapterOpening : MonoBehaviour
 {
     [SerializeField] private string nextScene;
-    [Tooltip("대사를 넘기지 않아도 이 시간(초)이 지나면 다음으로 넘어간다")]
-    [SerializeField] private float lineAutoAdvance = 9f;
-
     protected abstract IEnumerator Play();
 
     private IEnumerator Start()
@@ -24,7 +21,7 @@ public abstract class ChapterOpening : MonoBehaviour
         Finish();
     }
 
-    private void Finish()
+    protected virtual void Finish()
     {
         CutsceneDialogue.Hide();
         ScreenFader.FadeToScene(nextScene);
@@ -35,5 +32,5 @@ public abstract class ChapterOpening : MonoBehaviour
     protected IEnumerator Me(string ko, string en) => Say("나", "ME", ko, en);
     protected IEnumerator Arcana(string ko, string en) => Say("아르카나", "ARCANA", ko, en);
     protected IEnumerator Say(string whoKo, string whoEn, string ko, string en)
-        => CutsceneDialogue.Say(whoKo, whoEn, ko, en, lineAutoAdvance);
+        => CutsceneDialogue.Say(whoKo, whoEn, ko, en);
 }

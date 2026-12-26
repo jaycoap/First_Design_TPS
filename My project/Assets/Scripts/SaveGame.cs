@@ -42,6 +42,10 @@ public static class SaveGame
         new Stage { scene = "TutorialScene", ko = "1장 — 장비 정비", en = "CH.1 — MAINTENANCE" },
         new Stage { scene = BossScene, ko = "1장 — Plant Space", en = "CH.1 — PLANT SPACE",
                     stepsKo = new[] { "도착", "디스트로이어" }, stepsEn = new[] { "ARRIVAL", "DESTROYER" } },
+        // 항해는 단계가 곧 구간이고, 구간마다 고른 강화 수가 다르다(ExpectedUpgrades)
+        new Stage { scene = Voyage.Scene, ko = "항해", en = "VOYAGE",
+                    stepsKo = new[] { "ECHO-7로", "VERDIA-3으로", "IGNIS-4로", "RUBRA-5로", "GLACIA-6으로", "둥지로" },
+                    stepsEn = new[] { "TO ECHO-7", "TO VERDIA-3", "TO IGNIS-4", "TO RUBRA-5", "TO GLACIA-6", "TO THE NEST" } },
         new Stage { scene = "Chapter2StoryScene", ko = "2장 — 잔향", en = "CH.2 — ECHO", upgrades = 1 },
         new Stage { scene = PlanetInfo.EchoDeck, ko = "2장 — ECHO-7 하역 갑판", en = "CH.2 — ECHO-7 DECK", upgrades = 1,
                     stepsKo = new[] { "어두운 갑판", "비상 전력", "과거의 발자국" },
@@ -102,7 +106,8 @@ public static class SaveGame
     public static int ExpectedUpgrades()
     {
         int stage = FindStage(SceneManager.GetActiveScene().name);
-        return stage < 0 ? 0 : Stages[stage].upgrades;
+        if (stage < 0) return 0;
+        return Stages[stage].scene == Voyage.Scene ? Voyage.Route + 1 : Stages[stage].upgrades;
     }
 
     /// <summary>최종 엔딩을 봤다. '이어하기'가 끝난 이야기를 다시 가리키지 않게 표시해 둔다.</summary>
@@ -193,6 +198,7 @@ public static class SaveGame
         if (data.scene == BossScene) BossArrivalCutscene.SkipOnRestart = data.step > 0;
         if (data.scene == Chapter2) Chapter2Controller.Restore(data.step);
         if (data.scene == Chapter3) Chapter3Controller.Restore(data.step);
+        if (data.scene == Voyage.Scene) Voyage.Restore(data.step);
         if (PlanetInfo.IndexOf(data.scene) >= 0) PlanetController.Restore(data.scene, data.step);
         ScreenFader.FadeToScene(data.scene);
     }
@@ -252,7 +258,7 @@ public static class SaveGame
 
         // 2장·최종장은 단계를 스스로 알린다(ChapterController 쪽 Start). 나머지는 씬에 들어온 것이 곧 저장 지점이다.
         if (scene.name != Chapter2 && scene.name != Chapter3 && PlanetInfo.IndexOf(scene.name) < 0)
-            Reached(scene.name, scene.name == BossScene && BossArrivalCutscene.SkipOnRestart ? 1 : 0);
+            Reached(scene.name, scene.name == Voyage.Scene ? Voyage.Route : scene.name == BossScene && BossArrivalCutscene.SkipOnRestart ? 1 : 0);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

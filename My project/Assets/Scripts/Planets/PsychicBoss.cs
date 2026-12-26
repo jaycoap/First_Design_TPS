@@ -34,8 +34,6 @@ public abstract class PsychicBoss : HumanBoss
     /// <summary>염력에 붙잡혀 끌려가는 중.</summary>
     protected bool Gripping { get; private set; }
 
-    public override string Hint(bool ko) => Gripping ? (ko ? "염력에 붙잡혔다 — 움직이며 Shift로 굴러서 끊어라!" : "Caught in its grip — move and roll with Shift to break free!") : null;
-
     protected Vector3 Hand(bool right)
     {
         _hands ??= Model.Parts("Hand_L", "Hand_R");
@@ -46,6 +44,7 @@ public abstract class PsychicBoss : HumanBoss
     protected override void Animate()
     {
         base.Animate();
+        if (Gripping) Coach.Show("grip", "SHIFT", "굴러서 끊기", "Roll to break free", null, () => !Gripping || Target.GetComponent<PlayerController>().IsRolling, 4f);
         foreach (var h in _held)
         {
             if (h.t == null) continue;

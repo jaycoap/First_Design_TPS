@@ -18,6 +18,7 @@ public enum Sfx
     MeteorImpact,   // 운석 착탄
     BossRoar,       // 보스 등장(인트로 컷신)
     BossDeath,      // 보스 사망
+    TextTick,       // 대사가 한 글자씩 나올 때
 }
 
 /// <summary>
@@ -232,6 +233,7 @@ public static class GameSfx
             case Sfx.MeteorImpact: return 0.70f;
             case Sfx.BossRoar: return 0.9f;   // 등장 연출 — 가장 크게
             case Sfx.BossDeath: return 0.85f;
+            case Sfx.TextTick: return 0.10f;
             default: return 0.5f;
         }
     }
@@ -269,6 +271,8 @@ public static class GameSfx
             case Sfx.BossTeleport: return Sweep("SfxTeleport", 0.45f, 220f, 1600f, 6f, saw: 0.3f, noise: 0.1f);
             case Sfx.MeteorImpact: return NoiseHit("SfxMeteor", 0.5f, 8f, 0.08f, tone: 60f, toneMix: 0.6f);
             case Sfx.BossDeath: return Sweep("SfxBossDeath", 1.4f, 300f, 60f, 2.2f, saw: 0.55f, noise: 0.2f);
+
+            case Sfx.TextTick: return Sweep("SfxText", 0.045f, 720f, 560f, 70f, saw: 0.1f);
 
             default: return null;
         }

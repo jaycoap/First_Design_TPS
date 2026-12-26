@@ -88,6 +88,8 @@ public class JumpMap : MonoBehaviour
         return p;
     }
 
+    private int _crumbleTold;
+
     private void Update()
     {
         bool rewinding = TimeShiftController.RewindActive;
@@ -119,7 +121,7 @@ public class JumpMap : MonoBehaviour
 
                 case Kind.Crumbling:
                     float since = Time.time - p.touched;
-                    if (on && since > CrumbleDelay + CrumbleGone + 0.5f) { p.touched = Time.time; GameSfx.PlayAt(Sfx.Impact, p.home, volume: 0.6f, pitch: 0.5f); }
+                    if (on && since > CrumbleDelay + CrumbleGone + 0.5f) { p.touched = Time.time; if (_crumbleTold++ < 2) Coach.Pop(p.home + Vector3.up * 0.6f * _k, "무너진다!", "It's crumbling!", new Color(1f, 0.5f, 0.3f)); GameSfx.PlayAt(Sfx.Impact, p.home, volume: 0.6f, pitch: 0.5f); }
                     since = Time.time - p.touched;
                     bool gone = since > CrumbleDelay && since < CrumbleDelay + CrumbleGone;
                     p.box.enabled = !gone;
@@ -130,6 +132,10 @@ public class JumpMap : MonoBehaviour
                     break;
             }
         }
+
+        if (!rewinding && _room.Contains(feet))
+            Coach.Show("jump", "SPACE", "발판 건너뛰기", "Jump across",
+                       () => _room.Contains(_player.position) ? _player.position + Vector3.up * 2.1f * _k : (Vector3?)null, () => !_cc.isGrounded && feet.y > _room.min.y + 0.3f * _k && UnityEngine.InputSystem.Keyboard.current?.spaceKey.isPressed == true, 7f);
 
         if (rewinding || _stats.IsDead || !_room.Contains(feet, -0.5f * _k) || feet.y > _room.min.y - 2.2f * _k) return;
         _stats.TakeDamage(FallDamage * Balance.EnemyDamage, feet, Vector3.up);
@@ -243,6 +249,16 @@ public class LaserTrap : MonoBehaviour
                 for (int i = 0; i < 2; i++) Beam(i, new Vector3(-_half, 0.22f + 0.24f * i, 0f), new Vector3(_half, 0.22f + 0.24f * i, 0f));
                 break;
         }
+
+        Vector3 away = _player.position - transform.position;
+        away.y = 0f;
+        if (_kind == Kind.Gap)
+        {
+            if (away.magnitude < 7f * _k) Coach.Tag(this, transform.TransformPoint(new Vector3(gapX, 1.6f, 0f) * _k), "▼ 틈", "▼ GAP", new Color(0.6f, 1f, 0.7f));
+        }
+        else if (away.magnitude < 5f * _k)
+            Coach.Show("laser_jump", "SPACE", "뛰어넘기", "Jump over", () => this != null && !Off ? transform.position + Vector3.up * 1f * _k : (Vector3?)null,
+                       () => UnityEngine.InputSystem.Keyboard.current?.spaceKey.isPressed == true);
 
         if (Time.time < _nextHit || TimeShiftController.RewindActive || StoryController.StoryActive || ScreenFader.Busy || ChapterController.Locked) return;
         Vector3 p = transform.InverseTransformPoint(_player.position) / _k;

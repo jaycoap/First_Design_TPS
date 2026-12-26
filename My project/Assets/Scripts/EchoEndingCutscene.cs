@@ -8,8 +8,6 @@ using UnityEngine;
 /// </summary>
 public class EchoEndingCutscene : BossEndingCutscene
 {
-    [SerializeField] private string nextPlanetScene = "VerdiaScene";
-
     public override IEnumerator Run(Vector3 escapePoint)
     {
         FacePlayerTo(escapePoint);
@@ -25,14 +23,14 @@ public class EchoEndingCutscene : BossEndingCutscene
                             "The observation records are restored. Playing them now.");
 
         StorySlides.Show("Chapter2/ch2_absorb");
-        yield return new WaitForSeconds(1f);
+        yield return new WaitForSeconds(2f);
         yield return Say("", "", "기록 속의 그것은 행성을 부수고 있지 않았다.\n마시고 있었다.",
                          "In the recording, it wasn't destroying the planet.\nIt was drinking it.");
         yield return Arcana("흡수된 행성은 ALPHAZIA-1만이 아닙니다.\n기록에서 확인된 행성은 모두 여섯입니다.",
                             "ALPHAZIA-1 was not the only one.\nThe records show six planets in all.");
 
         StorySlides.Show("Chapter2/ch2_nest");
-        yield return new WaitForSeconds(1f);
+        yield return new WaitForSeconds(2f);
         yield return Me("여섯 행성의 에테르를 한곳에 모으고 있어…\n도대체 뭘 하려는 거지?",
                         "It's gathering the ether of six planets in one place...\nWhat is it trying to do?");
         yield return Arcana("여섯 에테르를 합쳤을 때 되돌릴 수 있는 시간은…\n계산 범위를 벗어났습니다.",
@@ -47,9 +45,6 @@ public class EchoEndingCutscene : BossEndingCutscene
         CutsceneDialogue.Hide();
         yield return UpgradeMenu.Offer(SaveGame.ExpectedUpgrades() + 1);
 
-        ScreenFader.FadeToScene(nextPlanetScene,
-            "3장\n\nVERDIA-3\n버려진 온실",
-            "CHAPTER 3\n\nVERDIA-3\nTHE LOST GREENHOUSE",
-            3f, fadeOut: 1.8f, hold: 0.4f, fadeIn: 1.4f);
+        Voyage.Depart(VoyageRoute.ToVerdia);
     }
 }

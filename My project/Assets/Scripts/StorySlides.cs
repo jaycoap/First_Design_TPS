@@ -12,7 +12,8 @@ public class StorySlides : MonoBehaviour
     private const float ZoomPerSecond = 0.004f, MaxZoom = 1.12f;
 
     private static StorySlides _instance;
-    public static bool Showing => _instance != null;
+    /// <summary>그림이나 항해 장면이 화면 전체를 덮고 있는가.</summary>
+    public static bool Showing => _instance != null || Voyage.Playing;
 
     private RawImage _current;
 

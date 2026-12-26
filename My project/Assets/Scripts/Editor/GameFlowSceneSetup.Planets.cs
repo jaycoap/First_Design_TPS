@@ -68,7 +68,8 @@ public static partial class GameFlowSceneSetup
         EnsureFolder("Assets/Resources", "Planets");
         EnsureFolder(PlanetArt, "Materials");
         EnsureFolder("Assets/Resources", "Guide");
-        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { PlanetArt, "Assets/Resources/Guide" }))
+        EnsureFolder("Assets/Resources", "Story");
+        foreach (string guid in AssetDatabase.FindAssets("t:Texture2D", new[] { PlanetArt, "Assets/Resources/Guide", "Assets/Resources/Story" }))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             var ti = AssetImporter.GetAtPath(path) as TextureImporter;

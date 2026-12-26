@@ -50,6 +50,7 @@ public class GroundRing
     private void Draw(Vector3 center, Vector3 forward, float radius, float half, float progress)
     {
         progress = Mathf.Clamp01(progress);
+        Coach.Warn(center, forward, radius, half, progress);
         bool cone = half < 179f;
         center += Vector3.up * _lift;
         // 터지기 직전에는 빠르게 깜빡인다

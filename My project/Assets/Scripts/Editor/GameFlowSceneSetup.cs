@@ -146,6 +146,7 @@ public static partial class GameFlowSceneSetup
             new EditorBuildSettingsScene(PlanetScenePath(PlanetInfo.All[4]), File.Exists(PlanetScenePath(PlanetInfo.All[4]))),
             new EditorBuildSettingsScene(Chapter3StoryScenePath, File.Exists(Chapter3StoryScenePath)),
             new EditorBuildSettingsScene(Chapter3ScenePath, File.Exists(Chapter3ScenePath)),
+            new EditorBuildSettingsScene(VoyageScenePath, File.Exists(VoyageScenePath)),
         };
 
         var missing = new System.Collections.Generic.List<string>();
@@ -158,6 +159,7 @@ public static partial class GameFlowSceneSetup
         foreach (var p in PlanetInfo.All) if (!File.Exists(PlanetScenePath(p))) missing.Add(p.title);
         if (!File.Exists(Chapter3StoryScenePath)) missing.Add("최종장 도입");
         if (!File.Exists(Chapter3ScenePath)) missing.Add("최종장");
+        if (!File.Exists(VoyageScenePath)) missing.Add("항해");
 
         Debug.Log(missing.Count == 0
             ? "<color=lime>[게임 흐름]</color> 빌드 세팅을 타이틀 → 스토리 → 튜토리얼 → 보스 → 2장 → 행성 → 최종장 순서로 맞췄습니다. " +

@@ -13,7 +13,8 @@ using UnityEngine.SceneManagement;
 /// 진행 순서는 <b>서로를 필요로 하는 순서</b>다. 조준을 배워야 사격이 되고
 /// (`Require Aim To Fire`), 표적이 있어야 타임 어소리티를 쓸 수 있다(허공에는 발동하지 않는다).
 ///
-/// HudUI가 이 컴포넌트를 찾아 안내판을 그린다 — 여기서는 진행 판정만 한다.
+/// 아르카나가 무전으로 이끌고, 누를 키는 <see cref="Coach"/>가 내 곁이나 표적 위에 띄운다.
+/// HudUI의 안내판은 제목과 진행만 보여 준다.
 /// </summary>
 public class TutorialController : MonoBehaviour
 {
@@ -75,14 +76,13 @@ public class TutorialController : MonoBehaviour
         _shooter = FindFirstObjectByType<PlayerShooter>();
         _cam = FindFirstObjectByType<ThirdPersonCamera>();
         _shift = FindFirstObjectByType<TimeShiftController>();
+        OnEnterStep();
     }
 
     // ---------- 진행 ----------
 
     private void Update()
     {
-        if (GuideView.Open || (_step == Step.Move && Time.timeSinceLevelLoad > 1f && GuideView.TryShow("move"))) return;   // 안내를 읽는 동안에는 ESC도 안내만 닫는다
-
         // 건너뛰기. 조작을 이미 아는 사람과 보스를 반복해서 시험해야 하는 개발 중에는
         // 매번 전 과정을 다시 밟는 것이 그대로 낭비다.
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
@@ -142,6 +142,8 @@ public class TutorialController : MonoBehaviour
                 if (_shooter == null) return 1f;
                 bool reloading = _shooter.IsReloading;
                 bool done = _wasReloading && !reloading;
+                if (reloading) Coach.Show("tut_quick", "R", "화살표가 푸른 구간을 지날 때 한 번 더", "Press again as the arrow crosses the blue zone",
+                                          null, () => !_shooter.IsReloading, 99f, always: true);
                 _wasReloading = reloading;
                 return done ? 1f : (reloading ? 0.5f : 0f);
 
@@ -175,9 +177,50 @@ public class TutorialController : MonoBehaviour
         OnEnterStep();
     }
 
+    /// <summary>이번 단계에서 할 일을 아르카나가 말하고, 눌러야 할 키를 화면 속에 띄운다.</summary>
+    private void Guide()
+    {
+        Vector3? OnTarget() => _target != null ? _target.transform.position + Vector3.up * PlayerHeight() * 1.35f : (Vector3?)null;
+        switch (_step)
+        {
+            case Step.Move:
+                Teach("몸 상태부터 확인하겠습니다. 앞뒤와 좌우로 걸어 보십시오.", "Let's check your body first. Walk forward, back, and to both sides.", "W A S D", "움직이기", "Move");
+                break;
+            case Step.Aim:
+                Teach("걸음은 문제없습니다. 이번에는 총을 들어 겨눠 보십시오.", "Your stride is fine. Now raise your gun and aim.", "RMB", "누르고 있기", "Hold to aim");
+                break;
+            case Step.Fire:
+                Teach("훈련용 표적을 띄웠습니다. 겨눈 채로 부수십시오.", "I have raised a training target. Keep aiming and break it.", "RMB LMB", "겨누고 쏘기", "Aim and fire", OnTarget);
+                break;
+            case Step.Reload:
+                Teach("탄이 거의 남지 않았습니다. 미리 채워 두십시오.", "You're almost out of rounds. Reload before you need to.", "R", "재장전", "Reload");
+                break;
+            case Step.Roll:
+                Teach("이번에는 피하는 연습입니다. 공격이 닿기 직전에 몸을 던지면 맞지 않습니다.", "Now, evasion. Dive just before a hit lands and it will miss you.", "SHIFT", "움직이며 구르기 두 번", "Roll twice while moving");
+                break;
+            case Step.Support:
+                Teach("에테르를 쓸 차례입니다. 표적을 겨누고 과거의 관리자님을 부르십시오. 함께 쏴 줄 겁니다.", "Time to use your ether. Aim at the target and call your past self. They will fire with you.", "RMB G", "겨눈 채 부르기", "Call while aiming", OnTarget);
+                break;
+            case Step.Rewind:
+                Teach("마지막입니다. 5초 전으로 돌아가 보십시오. 그보다 먼 과거는 관리자님의 에테르로는 닿지 않습니다.", "Last one. Go back five seconds. Your ether cannot reach any further than that.", "T", "5초 전으로", "Back 5 seconds");
+                break;
+            default:
+                RadioLine.Show("아르카나", "ARCANA", "정비를 마쳤습니다. Plant Space로 이동합니다.", "Maintenance complete. Moving to Plant Space.");
+                break;
+        }
+    }
+
+    private void Teach(string sayKo, string sayEn, string keys, string ko, string en, System.Func<Vector3?> at = null)
+    {
+        var step = _step;
+        RadioLine.Show("아르카나", "ARCANA", sayKo, sayEn);
+        Coach.Show("tut_" + step, keys, ko, en, at, () => _step != step || _clearedAt > 0f || (step == Step.Reload && _shooter != null && _shooter.IsReloading), 9999f, always: true);
+    }
+
     /// <summary>단계에 들어갈 때의 준비(표적 세우기, 자원 채워 주기).</summary>
     private void OnEnterStep()
     {
+        Guide();
         switch (_step)
         {
             case Step.Fire:
@@ -197,7 +240,6 @@ public class TutorialController : MonoBehaviour
                 SpawnTarget(100000f);
                 GrantTimeForce();
                 _supportBase = TimeShiftController.SupportSession;
-                GuideView.TryShow("time");
                 break;
 
             case Step.Rewind:

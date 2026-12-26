@@ -35,9 +35,6 @@ public class BossArrivalCutscene : MonoBehaviour
     [Tooltip("걷기 한 번의 최대 시간(초) — 무언가에 막혀도 연출이 멈추지 않게")]
     [SerializeField] private float maxWalkTime = 4.5f;
 
-    [Tooltip("대사를 넘기지 않아도 이 시간(초)이 지나면 다음으로 넘어간다")]
-    [SerializeField] private float lineAutoAdvance = 6f;
-
     public bool Enabled => play;
 
     /// <summary>
@@ -102,19 +99,17 @@ public class BossArrivalCutscene : MonoBehaviour
         System.Action lookOut = () => _cam?.GuideView(outYaw, outPitch, 2.5f);
         yield return CutsceneDialogue.Say("나", "ME",
             "아니 이게 도대체 무슨일이지...",
-            "What on earth is going on here...", lineAutoAdvance, lookOut);
+            "What on earth is going on here...", lookOut);
         yield return CutsceneDialogue.Say("나", "ME",
             "ALPHAZIA-1이 전부 부서져 있어…\n워프 장치로 ALPHAZIA-1의 에테르만이라도 가져와야...",
-            "ALPHAZIA-1 is completely shattered...\nI have to use the warp device to recover at least its ether...",
-            lineAutoAdvance, lookOut);
+            "ALPHAZIA-1 is completely shattered...\nI have to use the warp device to recover at least its ether...", lookOut);
         // --- 3) 등 뒤(맵 가운데 워프 장치)에서 외계어 — 아직 창밖을 보고 있다 ---
         // 돌아보는 건 보스가 나타나는 순간이다(BossController가 플레이어를 보스 쪽으로 돌린다).
         GameSfx.PlayAt(Sfx.BossRoar, warp, volume: 0.6f, pitch: 0.62f);
         _cam?.AddShake(0.25f, 0.5f);
         yield return CutsceneDialogue.Say("???", "???",
             "(알 수 없는 언어 — 해석 불가)",
-            "(Unknown language — cannot be translated)",
-            lineAutoAdvance, lookOut, alien: true, alienSeed: 7);
+            "(Unknown language — cannot be translated)", lookOut, alien: true, alienSeed: 7);
 
         CutsceneDialogue.Hide();
     }

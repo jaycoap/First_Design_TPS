@@ -35,10 +35,12 @@ public partial class PlanetController
         // 분쇄 구역 — 돌아가는 절단 팔
         if (step < 3) LaserTrap.Arm(_level, Player.transform, _level['I'].At(0.5f, 0.55f), 5f, 62f);   // 최하층에서 이어할 때는 이미 멈춰 있다
 
-        Log(At('A', 0.5f, 0.12f), "광부", "MINER",
+        Log(At('A', 0.5f, 0.12f), "광부", "MINER", "rubra1",
+            ("이름을 적을 벽이 모자랐다니.", "They ran out of wall for the names."),
             ("38번 갱도에서 소리가 난다. 드릴 소린데, 우리 드릴은 전부 여기 있다.", "There's a noise in shaft 38. It sounds like a drill. All our drills are up here."),
             ("내려간 사람 이름을 벽에 적어 뒀다. 벽이 모자란다.", "We write the names of those who went down on the wall. We're running out of wall."));
-        Log(At('E', 0.12f, 0.12f), "광부", "MINER",
+        Log(At('E', 0.12f, 0.12f), "광부", "MINER", "rubra2",
+            ("되돌리면 괜찮아진다. …나도 매번 하는 말이잖아.", "Turn it back and it will be fine. ...I say the same thing every time."),
             ("검은 거인이 갱 입구에서 우리를 보고 있었다. 막지도, 도와주지도 않았다.", "The dark giant watched us from the mouth of the shaft. It didn't stop us. It didn't help us."),
             ("그냥 이렇게 말했다. '되돌리면 다 괜찮아진다'고.", "It only said this. 'Once I turn it back, all of this will be fine.'"));
     }
@@ -112,8 +114,7 @@ public partial class PlanetController
                 yield return Wait(sw);
                 DissolveAll();
                 foreach (var t in FindObjectsByType<LaserTrap>(FindObjectsSortMode.None)) t.Off = true;
-                Unlock("IK");
-                RadioArcana("최하층 문이 열렸습니다. 진동이… 이쪽을 알아챈 것 같습니다.", "The lowest level is open. The tremor... I think it has noticed us.");
+                yield return Reveal("IK", ("최하층 문이 열렸습니다. 진동이… 이쪽을 알아챈 것 같습니다.", "The lowest level is open. The tremor... I think it has noticed us."));
                 break;
             }
 
@@ -140,6 +141,6 @@ public partial class PlanetController
                         "'Once I turn it back, all of this will be fine.'... Does it really believe that?");
         yield return Arcana("닻 신호 셋. 마지막은 관측 행성 GLACIA-6입니다.\n그곳에는 관리국의 가장 오래된 기록 보관소가 있습니다.",
                             "Three anchor signals. The last is the observatory world, GLACIA-6.\nThe Bureau's oldest archive is there.");
-        yield return Leave(PlanetInfo.Glacia, "6장\n\nGLACIA-6\n얼어붙은 기록 보관소", "CHAPTER 6\n\nGLACIA-6\nTHE FROZEN ARCHIVE");
+        yield return SetSail(VoyageRoute.ToGlacia);
     }
 }

@@ -8,8 +8,8 @@ public class Interactable : MonoBehaviour
     private static readonly List<Interactable> All = new List<Interactable>();
     public static Interactable Current { get; private set; }
 
-    /// <summary>처음 다가갔을 때 띄울 안내(<see cref="GuideBook"/>의 항목 이름).</summary>
-    public string guide;
+    /// <summary>안내를 띄울 자리 — 물건 바로 위.</summary>
+    public Vector3 PromptAt => transform.position + Vector3.up * _radius * 0.8f;
 
     private string _ko, _en;
     private float _radius;
@@ -53,6 +53,23 @@ public class Interactable : MonoBehaviour
             Current = i;
         }
         if (Current != null && pressed) Current._use();
+    }
+
+    /// <summary>아직 손이 닿지 않지만 눈에 띄어야 할 물건 — 손 닿는 거리의 reach배 안에서 가장 가까운 것.</summary>
+    public static Interactable Nearby(Vector3 player, float reach)
+    {
+        Interactable found = null;
+        float best = float.MaxValue;
+        foreach (var i in All)
+        {
+            Vector3 d = i.transform.position - player;
+            d.y = 0f;
+            float dist = d.magnitude;
+            if (dist > i._radius * reach || dist >= best || (i._available != null && !i._available())) continue;
+            best = dist;
+            found = i;
+        }
+        return found;
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
