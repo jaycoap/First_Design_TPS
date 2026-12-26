@@ -51,7 +51,6 @@ public class Coach : MonoBehaviour
     private RectTransform _canvas;
     private PlayerController _player;
     private PlayerStats _stats;
-    private ThirdPersonCamera _cam;
     private float _unit = 1f;
 
     /// <summary>안내를 띄워도 되는 때인가 — 직접 조작하고 있을 때만.</summary>
@@ -80,7 +79,6 @@ public class Coach : MonoBehaviour
         if (_player == null) return;
         _stats = _player.GetComponent<PlayerStats>();
         _unit = _player.GetComponent<CharacterController>().height * Mathf.Abs(_player.transform.lossyScale.y);
-        if (Camera.main != null) _cam = Camera.main.GetComponent<ThirdPersonCamera>();
     }
 
     private void OnDestroy()
@@ -99,6 +97,7 @@ public class Coach : MonoBehaviour
     public static bool Show(string id, string keys, string ko, string en, Func<Vector3?> at, Func<bool> done,
                             float seconds = 9f, bool always = false)
     {
+        if (BossFight && !Basic(id)) return false;
         var c = Ensure();
         if (c._cues.Exists(q => q.id == id && !q.closing)) return true;
         if (!always && (GuideBook.WasSeen(id) || !Playing || (Quiet.TryGetValue(id, out float until) && Time.unscaledTime < until))) return false;
@@ -109,6 +108,11 @@ public class Coach : MonoBehaviour
         c.Add(id, keys, c._korean ? ko : en, at, done, seconds);
         return true;
     }
+
+    /// <summary>하수인 보스와 싸우는 중. 공략은 스스로 알아내야 하므로 기믹에 딸린 안내(결정·신호 기둥)를 모두 감춘다.</summary>
+    private static bool BossFight => MinionBoss.Active != null;
+    /// <summary>보스와 무관한 기본 조작 안내.</summary>
+    private static bool Basic(string id) => id == "danger" || id == "use_rewind";
 
     public static bool Showing(string id) => _instance != null && _instance._cues.Exists(q => q.id == id && !q.closing);
 
@@ -327,6 +331,7 @@ public class Coach : MonoBehaviour
     /// <summary>owner마다 하나. 매 프레임 부르는 동안만 보인다.</summary>
     public static void Tag(object owner, Vector3 at, string ko, string en, Color color, int size = 20)
     {
+        if (BossFight) return;
         var c = Ensure();
         if (!c._tags.TryGetValue(owner, out var l)) c._tags.Add(owner, l = c.MakeText("Tag", size, true));
         l.at = at;
@@ -340,6 +345,7 @@ public class Coach : MonoBehaviour
 
     public static void Pop(Vector3 at, string ko, string en, Color color, int size = 26, float life = 0.9f)
     {
+        if (BossFight) return;
         var c = Ensure();
         var l = c.MakeText("Pop", size, false);
         l.at = at;
@@ -405,10 +411,9 @@ public class Coach : MonoBehaviour
         bool boss = MinionBoss.Active != null || (BossController.Active != null && !BossController.Active.IsDead);
         bool fighting = boss || EtherEnemy.All.Exists(e => !e.IsDead);
         if (!fighting) return;
-        if (_stats.Health < _stats.MaxHealth * 0.45f && _stats.TimeForce >= shift.RewindCost && shift.RewindRemain <= 0f)
+        if (_stats.Health < _stats.MaxHealth * 0.45f && _stats.TimeForce >= shift.RewindCost && shift.RewindRemain <= 0f
+            && !(BossController.Active != null && BossController.Active.Reversing))   // 시간 되돌림의 답이 T이므로 그때는 말하지 않는다
             Show("use_rewind", "T", "5초 전으로 되감기", "Rewind 5 seconds", null, () => TimeShiftController.RewindActive, 7f);
-        else if (boss && _cam != null && _cam.IsAiming && _stats.TimeForce >= shift.SupportCost && shift.SupportRemain <= 0f)
-            Show("use_support", "G", "과거의 나와 함께 쏘기", "Fire with your past self", null, () => TimeShiftController.SupportActive, 7f);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]

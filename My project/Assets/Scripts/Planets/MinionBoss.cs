@@ -15,8 +15,6 @@ public abstract class MinionBoss : EtherEnemy
     public static MinionBoss Active { get; set; }
 
     public abstract string Title { get; }
-    /// <summary>지금 해야 할 일. 바뀔 때마다 아르카나가 무전으로 말해 준다. 평소에는 null.</summary>
-    public virtual string Hint(bool korean) => null;
 
     protected abstract int PatternCount { get; }
     protected abstract IEnumerator Pattern(int index);
@@ -52,20 +50,6 @@ public abstract class MinionBoss : EtherEnemy
 
     /// <summary>지금 거리에서 쓸 만한 패턴인가. 멀리 떨어진 상대에게 헛손질하지 않게 한다.</summary>
     protected virtual bool Suits(int index) => true;
-
-    /// <summary>한 번 무너뜨려 봤는가 — 공략을 알아챈 뒤에는 소품을 짚어 주지 않는다.</summary>
-    private bool _solvedOnce;
-
-    /// <summary>싸움을 풀 열쇠가 되는 소품 가운데 from에 가장 가까운 것을 짚어 준다.</summary>
-    protected void Point(IEnumerable<Transform> props, Vector3 from, float height, string ko, string en)
-    {
-        _solvedOnce |= Staggered;
-        if (_solvedOnce || Waiting) return;
-        Transform best = null;
-        foreach (var p in props)
-            if (p != null && (best == null || (p.position - from).sqrMagnitude < (best.position - from).sqrMagnitude)) best = p;
-        if (best != null) Coach.Tag(this, best.position + Vector3.up * height * K, "◆ " + ko, "◆ " + en, new Color(0.65f, 0.92f, 1f));
-    }
 
     private Coroutine _routine;
     private float _restUntil, _staggerUntil, _staggerScale = 1f;

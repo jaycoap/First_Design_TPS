@@ -122,7 +122,7 @@ public partial class PlanetController
     {
         yield return Arcana("제련소의 인조 거인입니다. 디스트로이어의 에테르가 그를 다시 깨웠습니다.\n겉을 덮은 쇳물 장갑에는 사격이 거의 통하지 않습니다.",
                             "The foundry's forged giant, woken again by the Destroyer's ether.\nHis molten armor will stop most of your shots.");
-        yield return Me("뜨거우면 식혀 주면 되지. 저 푸른 탱크, 쓸 만하겠는데.", "If it's hot, I'll cool it down. Those blue tanks look useful.");
+        yield return Me("뜨거우면 식혀 주면 되지.", "If it's hot, I'll just have to cool it down.");
     }
 
     private IEnumerator IgnisEnding()

@@ -1317,7 +1317,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BossController
   target: {fileID: 0}
   animator: {fileID: 8471908804734178792}
-  maxHealth: 2800
+  maxHealth: 4760
   walkSpeed: 1.8
   turnSpeed: 9
   gravity: -20

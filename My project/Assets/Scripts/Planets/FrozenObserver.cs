@@ -14,7 +14,7 @@ public class FrozenObserver : PsychicBoss
     private const int Rays = 72, Blades = 6;
 
     public override string Title => "FROZEN OBSERVER";
-    protected override float MaxHealth => 2100f;
+    protected override float MaxHealth => 3570f;
     protected override Color Tint => new Color(0.45f, 0.75f, 1f);
     protected override PatternFx.Theme Fx => PatternFx.Ice;
     public override Sfx Cry => Sfx.IceSing;
@@ -53,9 +53,6 @@ public class FrozenObserver : PsychicBoss
         Conduct = new Pose().Back(-6f, 8f).Head(6f, -8f).ArmR(-104f, 30f, 28f).ArmL(-18f, 40f, 36f).LegL(4f, 16f).LegR(12f, 26f),
         Fling = new Pose().Hips(10f, -16f).Back(14f, -22f).Head(-10f, 26f).ArmR(-78f, -6f, 4f).ArmL(24f, 34f, 20f).LegL(-10f, 26f).LegR(20f, 24f),
         Trance = new Pose().Hips(-4f).Back(4f).Head(20f).Arms(-46f, 2f, 104f, 46f).LegL(-58f, 96f, 14f).LegR(-58f, 96f, 14f);
-
-    public override string Hint(bool ko) => Shielded ? (ko ? "기둥이 빛난 차례대로 쏘면 장막이 걷힙니다." : "Shoot the beacons in the order they lit up")
-        : _gazing ? (ko ? "기둥 뒤로 숨으십시오!" : "Get behind a pillar!") : base.Hint(ko);
 
     /// <summary>이마의 세 번째 눈.</summary>
     private Vector3 ThirdEye
@@ -120,7 +117,6 @@ public class FrozenObserver : PsychicBoss
     {
         base.Animate();
         PatternFx.Motes(transform.position, 1.3f, 2.8f, Fx, K, Shielded ? 26f : 12f);
-        if (_gazing) Point(_pillars, Target.position, 2f, "뒤에 숨기", "HIDE BEHIND");
 
         _spin = Mathf.MoveTowards(_spin, Staggered ? 0.1f : Busy ? 2.2f : 1f, 2f * Time.deltaTime);
         _orbit += 26f * _spin * Time.deltaTime;

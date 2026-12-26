@@ -99,7 +99,7 @@ public class TimeShiftController : MonoBehaviour
     private float _supportEndTime;
     private float _nextRewindTime;    // 이 시각 이후 시간역행 재사용 가능
     private float _nextSupportTime;   // 이 시각 이후 협공 재사용 가능
-    private string _msgRecharge = "과거의 나 재충전 중";
+    private string _msgRecharge = "시간 능력 재충전 중";
     private string _msgNoTarget = "겨누는 대상이 없다";
     private string _msgNoForce = "타임포스 부족";
     private string _msgCooldown = "재사용 대기";
@@ -603,7 +603,7 @@ public class TimeShiftController : MonoBehaviour
         try { korean = Font.CreateDynamicFontFromOSFont("Malgun Gothic", 20) != null; }
         catch { korean = false; }
 
-        _msgRecharge = korean ? "과거의 나 재충전 중" : "PAST SELF RECHARGING";
+        _msgRecharge = korean ? "시간 능력 재충전 중" : "TIME POWERS RECHARGING";
         _msgNoTarget = korean ? "겨누는 대상이 없다" : "NO TARGET";
         _msgNoForce = korean ? $"타임포스 부족 — {supportCost:0} 필요"
                              : $"NOT ENOUGH TIME FORCE ({supportCost:0})";

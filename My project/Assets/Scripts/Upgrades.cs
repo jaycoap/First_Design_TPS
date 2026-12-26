@@ -69,7 +69,7 @@ public static class Upgrades
     {
         switch (u)
         {
-            case Upgrade.GhostDamage: return ko ? "과거의 나 강화" : "PAST SELF";
+            case Upgrade.GhostDamage: return ko ? "타임 어소리티 강화" : "TIME AUTHORITY";
             case Upgrade.Damage: return ko ? "화력 강화" : "FIREPOWER";
             case Upgrade.Volley: return ko ? "시간 파편" : "TIME SHARDS";
             case Upgrade.Health: return ko ? "생명 유지 장치" : "LIFE SUPPORT";
@@ -84,7 +84,7 @@ public static class Upgrades
         switch (u)
         {
             case Upgrade.GhostDamage:
-                return ko ? $"협공(G) 피해 +{40 * level}%" : $"Support (G) damage +{40 * level}%";
+                return ko ? $"타임 어소리티(G) 피해 +{40 * level}%" : $"Time Authority (G) damage +{40 * level}%";
             case Upgrade.Damage:
                 return ko ? $"기본 사격 피해 +{15 * level}%" : $"Weapon damage +{15 * level}%";
             case Upgrade.Volley:

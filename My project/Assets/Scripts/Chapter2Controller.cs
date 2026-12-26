@@ -75,8 +75,8 @@ public class Chapter2Controller : ChapterController
                 case Step.Crystals:
                     yield return Arcana("중계기가 에테르 결정에 막혀 있습니다.\n두 결정은 이어져 있어, 하나만 공격하면 다른 하나가 막아 냅니다.",
                                         "The relay is blocked by ether crystals.\nThey are linked. Attack only one, and the other will shield it.");
-                    yield return Me("동시에 쳐야 한다는 거군.\n…하나는 '과거의 나'에게 맡기면 돼.",
-                                    "So I have to hit them together.\n...I can leave one of them to my past self.");
+                    yield return Me("동시에 쳐야 한다는 거군.\n…하나는 타임 어소리티로 맡기면 돼.",
+                                    "So I have to hit them together.\n...Time Authority can take one of them.");
                     yield return Crystals();
                     if (_relayScreen != null) _relayScreen.enabled = true;
                     GameSfx.Play(Sfx.ScreenOn);
@@ -206,13 +206,13 @@ public class Chapter2Controller : ChapterController
         {
             case Step.Crystals:
                 title = korean ? "쌍둥이 결정 파괴" : "BREAK THE TWIN CRYSTALS";
-                body = korean ? "이어진 두 결정은 함께 맞을 때만 부서집니다.\n하나를 겨눠 G 를 누르고, 곧바로 다른 하나를 쏘세요."
-                              : "The linked crystals only break while both are being hit.\nAim at one, press G, then shoot the other right away.";
+                body = korean ? "이어진 두 결정은 함께 맞을 때만 부서집니다.\n하나는 타임 어소리티(G)에 맡기고,\n곧바로 다른 하나를 쏘세요."
+                              : "The linked crystals only break while both are being hit.\nUse Time Authority (G) on one,\nthen shoot the other right away.";
                 return;
             case Step.Wave2:
                 title = korean ? "기록 복구 중 — 중계기 방어" : "HOLD OUT AT THE RELAY";
-                body = korean ? "몰려오는 드론을 모두 부수세요.\n타임포스가 모이면 G 로 한 기를 맡기세요."
-                              : "Destroy all incoming drones.\nOnce you have Time Force, leave one to your past self.";
+                body = korean ? "몰려오는 드론을 모두 부수세요.\n타임포스가 모이면 타임 어소리티(G)로 한 기를 맡기세요."
+                              : "Destroy all incoming drones.\nOnce you have Time Force, use Time Authority (G) on one.";
                 return;
             default:
                 title = korean ? "오염된 드론 제거" : "CLEAR THE TAINTED DRONES";

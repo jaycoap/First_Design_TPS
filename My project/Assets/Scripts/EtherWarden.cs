@@ -26,7 +26,7 @@ public class EtherWarden : EtherEnemy
         belly = 0.32f, chest = 0.40f, arm = 0.19f, foreArm = 0.19f, leg = 0.22f, head = 0.25f, headAt = new Vector3(0f, 0.26f, 0f),
     };
 
-    protected override float MaxHealth => 1100f;
+    protected override float MaxHealth => 1870f;
     protected override float DeathBurst => 3f;
     protected override float DyingTime => 1.25f;
     protected override Sfx DeathSound => Sfx.WardenDeath;

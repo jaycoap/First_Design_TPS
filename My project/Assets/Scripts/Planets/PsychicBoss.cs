@@ -44,7 +44,6 @@ public abstract class PsychicBoss : HumanBoss
     protected override void Animate()
     {
         base.Animate();
-        if (Gripping) Coach.Show("grip", "SHIFT", "굴러서 끊기", "Roll to break free", null, () => !Gripping || Target.GetComponent<PlayerController>().IsRolling, 4f);
         foreach (var h in _held)
         {
             if (h.t == null) continue;

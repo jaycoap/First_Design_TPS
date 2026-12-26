@@ -245,7 +245,7 @@ public static partial class GameFlowSceneSetup
         FixBuildOrder();
     }
 
-    private const float EchoHealth = 1600f, DestroyerHealth = 5200f;
+    private const float EchoHealth = 2720f, DestroyerHealth = 8840f;
 
     private static void SetFloats(Object target, params (string name, float value)[] values)
     {

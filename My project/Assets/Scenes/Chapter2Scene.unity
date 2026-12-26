@@ -1996,7 +1996,7 @@ PrefabInstance:
       objectReference: {fileID: 839762385}
     - target: {fileID: 5997300376641108817, guid: 3f2013c6838564444b6a37e6cf04e3e6, type: 3}
       propertyPath: maxHealth
-      value: 1600
+      value: 2720
       objectReference: {fileID: 0}
     - target: {fileID: 5997300376641108817, guid: 3f2013c6838564444b6a37e6cf04e3e6, type: 3}
       propertyPath: eyeGlowOffset.y

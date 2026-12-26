@@ -79,7 +79,7 @@ public partial class PlanetController
                 Vector3 a = At('J', 0.2f, 0.7f), b = At('J', 0.8f, 0.7f);
                 Clear(a, b);
                 var pair = TwinCrystal.SpawnPair(a, b, Unit);
-                Objective("서쪽 뿌리 끊기", "CUT THE WESTERN ROOT", "뿌리를 붙든 두 결정을 함께 부수세요.\n하나를 겨눠 G, 곧바로 다른 하나를 쏘세요.", "Break the two crystals feeding the root together.\nAim at one, press G, then shoot the other.", To('J'));
+                Objective("서쪽 뿌리 끊기", "CUT THE WESTERN ROOT", "뿌리를 붙든 두 결정을 함께 부수세요.\n하나는 타임 어소리티(G)에 맡기고,\n곧바로 다른 하나를 쏘세요.", "Break the two crystals feeding the root together.\nUse Time Authority (G) on one,\nthen shoot the other.", To('J'));
                 SpawnIn<EtherLurker>(_level['J'], 2);
                 float next = Time.time + 12f;
                 while (!pair.PairSolved || Stats.IsDead)

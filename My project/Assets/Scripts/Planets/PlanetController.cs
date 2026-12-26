@@ -313,18 +313,6 @@ public partial class PlanetController : ChapterController
     /// <summary>쓰러뜨리지 않은 적이 있는가.</summary>
     private bool Fighting => CountDead() < Enemies.Count;
 
-    private readonly Dictionary<string, float> _hintNext = new Dictionary<string, float>();
-
-    /// <summary>하수인과 싸우는 동안 상황이 바뀌면 아르카나가 할 일을 말해 준다. 같은 말은 한동안 되풀이하지 않는다.</summary>
-    private void SpeakHint()
-    {
-        if (_boss == null || _boss.IsDead || Talking || Stats.IsDead) return;
-        string ko = _boss.Hint(true);
-        if (string.IsNullOrEmpty(ko) || (_hintNext.TryGetValue(ko, out float next) && Time.time < next)) return;
-        _hintNext[ko] = Time.time + 30f;
-        RadioLine.Show("아르카나", "ARCANA", ko, _boss.Hint(false));
-    }
-
     private void TickRadio()
     {
         // 싸우는 동안에는 읽을 겨를이 없다 — 무리를 모두 쓰러뜨린 뒤에 들려준다
@@ -649,7 +637,6 @@ public partial class PlanetController : ChapterController
         var kb = Keyboard.current;
         Interactable.Tick(Player.transform.position, active, kb != null && kb.eKey.wasPressedThisFrame);
         TickRadio();
-        SpeakHint();
         if (Playing) ShowTheWay();
         if (active && kb != null && kb.vKey.wasPressedThisFrame && _goal != null && _boss == null)
         {

@@ -123,8 +123,8 @@ public partial class PlanetController
 
     private IEnumerator GlaciaIntro()
     {
-        yield return Arcana("관측실을 지키던 존재가 하수인이 되었습니다. 이마의 눈에 닿으면 얼어붙습니다.\n기둥 뒤가 안전합니다.",
-                            "The observatory's keeper has become a minion. The eye on her brow freezes what it sees.\nThe pillars will shield you.");
+        yield return Arcana("관측실을 지키던 존재가 하수인이 되었습니다.\n이마의 눈은 바라본 것을 얼립니다.",
+                            "The observatory's keeper has become a minion.\nThe eye on her brow freezes what it sees.");
         yield return Me("보는 게 일이었던 녀석이군. …잘 봐 둬, 이게 마지막일 테니까.",
                         "Watching was its whole job. ...Take a good look, then. It'll be the last one.");
     }

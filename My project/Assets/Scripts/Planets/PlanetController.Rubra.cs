@@ -127,8 +127,8 @@ public partial class PlanetController
 
     private IEnumerator RubraIntro()
     {
-        yield return Arcana("한쪽 팔이 드릴로 변한 포식자입니다. 껍질이 매우 단단합니다.\n이 구역의 폭발통은 아직 살아 있습니다.",
-                            "A predator with a drill for an arm. Its shell is extremely hard.\nThe explosive barrels in here are still live.");
+        yield return Arcana("한쪽 팔이 드릴로 변한 포식자입니다.\n껍질이 매우 단단합니다.",
+                            "A predator with a drill for an arm.\nIts shell is extremely hard.");
         yield return Me("땅 파는 건 잘 알겠고. 앞은 잘 안 보고 다니는 것 같네.", "It digs well, I'll give it that. Doesn't look where it's going, though.");
     }
 

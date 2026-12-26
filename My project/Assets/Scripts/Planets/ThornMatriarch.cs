@@ -12,7 +12,7 @@ using UnityEngine;
 public class ThornMatriarch : PsychicBoss
 {
     public override string Title => "THORN MATRIARCH";
-    protected override float MaxHealth => 2700f;
+    protected override float MaxHealth => 4590f;
     protected override Color Tint => new Color(0.5f, 1f, 0.3f);
     protected override PatternFx.Theme Fx => PatternFx.Thorn;
     public override Sfx Cry => Sfx.MatriarchCry;
@@ -67,9 +67,6 @@ public class ThornMatriarch : PsychicBoss
         }
         foreach (var hand in Model.Parts("Hand_L", "Hand_R")) if (hand != null) AddTrail(hand, Vector3.down * 0.12f, 0.26f);
     }
-
-    public override string Hint(bool ko) => !Shielded ? base.Hint(ko)
-        : ko ? "이어진 두 꽃봉오리가 보호막을 만들고 있습니다. 과거의 관리자님과 함께 부수십시오." : "Two linked bulbs feed that shield. Break them together with your past self.";
 
     protected override void Dying(float u)
     {

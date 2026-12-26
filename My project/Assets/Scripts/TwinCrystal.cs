@@ -183,7 +183,7 @@ public class TwinCrystal : MonoBehaviour, IDamageable
                 Coach.Tag(this, transform.position + Vector3.up * _unit * 1.6f, $"지금 이것도!  {left:0.0}", $"NOW THIS ONE!  {left:0.0}", new Color(1f, 0.85f, 0.35f), 22);
             }
             else if (!Broken)
-                Coach.Show("twin", "RMB G", "하나를 맡기고 다른 하나 쏘기", "Leave this to your past self, shoot the other",
+                Coach.Show("twin", "RMB G", "타임 어소리티로 맡기고 다른 하나 쏘기", "Use Time Authority here, shoot the other",
                            () => this != null ? transform.position + Vector3.up * _unit * 1.55f : (Vector3?)null, () => TimeShiftController.SupportActive);
         }
         if (PairSolved)

@@ -126,8 +126,6 @@ public partial class HudUI
             PlacePrompt(target.PromptAt);
         }
 
-        var minion = MinionBoss.Active;
-
         bool volley = Upgrades.Level(Upgrade.Volley) > 0;
         if (_volleyRoot.activeSelf != volley) _volleyRoot.SetActive(volley);
         if (volley)

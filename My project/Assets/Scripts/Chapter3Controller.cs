@@ -193,13 +193,13 @@ public class Chapter3Controller : ChapterController
         {
             case Step.Seals:
                 title = korean ? "여섯 봉인 해제" : "OPEN THE SIX SEALS";
-                body = korean ? "이어진 두 봉인을 함께 맞혀 부수세요.\n하나를 겨눠 G 를 누르고, 곧바로 다른 하나를 쏘세요."
-                              : "Hit both linked seals together to break them.\nAim at one, press G, then shoot the other.";
+                body = korean ? "이어진 두 봉인을 함께 맞혀 부수세요.\n하나는 타임 어소리티(G)에 맡기고,\n곧바로 다른 하나를 쏘세요."
+                              : "Hit both linked seals together to break them.\nUse Time Authority (G) on one,\nthen shoot the other.";
                 return;
             case Step.Warden:
                 title = korean ? "둥지의 수호자" : "GUARDIAN OF THE NEST";
-                body = korean ? "팔을 들면 바닥의 고리 밖으로 벗어나세요.\n가슴이 빛나면 구체를 부채꼴로 쏩니다."
-                              : "When it raises its arms, get out of the ring.\nWhen its chest glows, it fires a fan of orbs.";
+                body = korean ? "둥지를 지키는 거인을 쓰러뜨리세요."
+                              : "Defeat the giant that guards the nest.";
                 return;
             default:
                 title = korean ? "둥지의 짐승 처치" : "CLEAR THE NEST BEASTS";

@@ -199,7 +199,7 @@ public class TutorialController : MonoBehaviour
                 Teach("이번에는 피하는 연습입니다. 공격이 닿기 직전에 몸을 던지면 맞지 않습니다.", "Now, evasion. Dive just before a hit lands and it will miss you.", "SHIFT", "움직이며 구르기 두 번", "Roll twice while moving");
                 break;
             case Step.Support:
-                Teach("에테르를 쓸 차례입니다. 표적을 겨누고 과거의 관리자님을 부르십시오. 함께 쏴 줄 겁니다.", "Time to use your ether. Aim at the target and call your past self. They will fire with you.", "RMB G", "겨눈 채 부르기", "Call while aiming", OnTarget);
+                Teach("에테르를 쓸 차례입니다. 표적을 겨누고 타임 어소리티를 쓰십시오. 같은 표적을 함께 쏴 줄 겁니다.", "Time to use your ether. Aim at the target and use Time Authority. It will fire with you.", "RMB G", "겨눈 채 타임 어소리티", "Time Authority while aiming", OnTarget);
                 break;
             case Step.Rewind:
                 Teach("마지막입니다. 5초 전으로 돌아가 보십시오. 그보다 먼 과거는 관리자님의 에테르로는 닿지 않습니다.", "Last one. Go back five seconds. Your ether cannot reach any further than that.", "T", "5초 전으로", "Back 5 seconds");
@@ -421,8 +421,8 @@ public class TutorialController : MonoBehaviour
 
             case Step.Support:
                 title = korean ? "타임 어소리티 (G)" : "TIME AUTHORITY (G)";
-                body = korean ? "표적을 조준한 채 G 를 누르세요.\n에테르로 과거의 나를 복제해, 같은 대상을 함께 쏩니다. 허공에는 발동하지 않습니다."
-                              : "Aim at the target and press G.\nYour ether clones your past self to fire at the same target. It will not trigger on empty air.";
+                body = korean ? "표적을 조준한 채 G 를 누르세요.\n에테르로 만든 분신이 같은 대상을 함께 쏩니다. 허공에는 발동하지 않습니다."
+                              : "Aim at the target and press G.\nA clone made of ether fires at the same target. It will not trigger on empty air.";
                 return;
 
             case Step.Rewind:

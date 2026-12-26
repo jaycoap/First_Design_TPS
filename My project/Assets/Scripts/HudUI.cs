@@ -60,7 +60,7 @@ public partial class HudUI : MonoBehaviour
     private Image _judgmentFill;
     private Image _judgmentBreakFill;
     private Text _judgmentBreakText;
-    private Text _judgmentTitle, _judgmentDesc;
+    private Text _judgmentTitle;
     private GameObject _judgmentBreakRoot;
     private bool _korean;
 
@@ -168,7 +168,7 @@ public partial class HudUI : MonoBehaviour
             UpdateBar(_boss, minion.Health, minion.FullHealth);
         }
 
-        // 분신 처형 경고: 남은 시간이 줄어드는 동안 진짜를 찾아 협공·사격을 퍼부어야 한다
+        // 분신 처형 경고: 이름과 남은 시간만 알린다(푸는 법은 알려 주지 않는다)
         // 최종전의 '시간 되돌림'도 같은 자리에 같은 모양으로 알린다(막대 = 끊을 수 있는 남은 시간)
         bool reversing = showBoss && boss.Reversing;
         bool showJudgment = showBoss && (boss.JudgmentActive || reversing);
@@ -178,12 +178,9 @@ public partial class HudUI : MonoBehaviour
         {
             _judgmentTitle.text = reversing ? (_korean ? "시간 되돌림" : Spaced("TIME REVERSAL"))
                                             : (_korean ? "분신 처형" : Spaced("EXECUTION"));
-            _judgmentDesc.text = reversing
-                ? (_korean ? "회복이 끝나기 전에  T(크로노 브레이크)  로 흐름을 끊어라"
-                           : "Break the flow with  T (Chrono Break)  before it finishes healing")
-                : (_korean ? "충전 색이 다른 '진짜'에게  G(타임 어소리티) + 사격  을 퍼부어라"
-                           : "Pour fire into the one with a DIFFERENT charge color (G = co-attack)");
-            if (_judgmentBreakRoot.activeSelf == reversing) _judgmentBreakRoot.SetActive(!reversing);
+            // 진짜를 맞히기 전에는 보이지 않는다 — 무엇을 해야 하는지는 스스로 알아내야 한다
+            bool hit = !reversing && boss.JudgmentHits > 0;
+            if (_judgmentBreakRoot.activeSelf != hit) _judgmentBreakRoot.SetActive(hit);
             if (_judgmentFill != null)
             {
                 var scale = _judgmentFill.rectTransform.localScale;
@@ -612,10 +609,6 @@ public partial class HudUI : MonoBehaviour
         rt.sizeDelta = new Vector2(2f, -8f);
     }
 
-    /// <summary>
-    /// 보스 "분신 처형" 경고. 진짜를 찾아 협공(G)해야 한다는 것과 남은 시간을 알린다.
-    /// (이 패턴은 일반 사격으로는 파훼되지 않으므로, 안내가 없으면 사실상 즉사 패턴이 된다)
-    /// </summary>
     /// <summary>
     /// 사망 화면. 전체를 어둡게 덮고 SIGNAL LOST / 아르카나 신호 소실 / REWIND? / R 안내를 세로로 세운다.
     /// 다른 HUD보다 뒤늦게(맨 마지막에) 만들어야 캔버스 위에 얹혀 전부 가린다.
@@ -1099,6 +1092,7 @@ public partial class HudUI : MonoBehaviour
         rt.sizeDelta = size;
     }
 
+    /// <summary>보스 "분신 처형"·"시간 되돌림" 경고. 이름과 남은 시간만 보여 준다.</summary>
     private void BuildJudgmentWarning(Transform parent)
     {
         var root = MakeImage(parent, "JudgmentWarning", new Color(0f, 0f, 0f, 0f));
@@ -1106,7 +1100,7 @@ public partial class HudUI : MonoBehaviour
         var rt = root.rectTransform;
         rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 1f);
         rt.anchoredPosition = new Vector2(0f, -110f);
-        rt.sizeDelta = new Vector2(900f, 140f);
+        rt.sizeDelta = new Vector2(600f, 88f);
 
         // 경고판. 글자만 띄우면 다른 HUD와 재질이 달라 겉돌아 보인다.
         var plate = MakeAngled(root.transform, "Plate", new Color(0.09f, 0.03f, 0.01f, 0.62f));
@@ -1124,16 +1118,6 @@ public partial class HudUI : MonoBehaviour
         trt.pivot = new Vector2(0.5f, 1f);
         trt.anchoredPosition = Vector2.zero;
         trt.sizeDelta = new Vector2(0f, 40f);
-
-        var desc = MakeText(root.transform, "Desc", 20, FontStyle.Bold, TextAnchor.UpperCenter);
-        _judgmentDesc = desc;
-        desc.color = new Color(1f, 0.92f, 0.8f);
-        var drt = desc.rectTransform;
-        drt.anchorMin = new Vector2(0f, 1f);
-        drt.anchorMax = new Vector2(1f, 1f);
-        drt.pivot = new Vector2(0.5f, 1f);
-        drt.anchoredPosition = new Vector2(0f, -44f);
-        drt.sizeDelta = new Vector2(0f, 28f);
 
         // 파훼 진행도 바(명중시킬수록 좌→우로 찬다) — 사격이 통하고 있음을 보여 준다
         var breakBg = MakeImage(root.transform, "BreakBg", new Color(0f, 0f, 0f, 0.55f));
