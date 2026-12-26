@@ -1935,7 +1935,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 507f4df87bf75da4f961a0fd32879e66, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::TutorialController
-  nextScene: SampleScene
+  nextScene: Chapter1Scene
   targetDistance: 9
   stepClearDelay: 1.1
   finishDelay: 3.2

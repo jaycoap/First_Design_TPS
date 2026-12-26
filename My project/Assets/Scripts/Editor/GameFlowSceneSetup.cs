@@ -7,7 +7,7 @@ using UnityEditor.SceneManagement;
 /// <summary>
 /// 스토리 → 튜토리얼 → 보스 세 씬을 잇는 흐름을 한 번에 구성하는 도구.
 ///
-/// 새 씬은 빈 씬에서 쌓지 않고 <b>보스 씬(SampleScene)을 복사해서</b> 만든다.
+/// 새 씬은 빈 씬에서 쌓지 않고 <b>보스 씬(Chapter1Scene)을 복사해서</b> 만든다.
 /// Player 프리팹(시간 능력·기력·되감기 기록까지 붙어 있는 완성본), 카메라 튜닝,
 /// 후처리 볼륨, 조명, HUD, 아레나 벽 마스크 설정이 전부 보스 씬과 똑같아야 하기 때문이다.
 /// (TpsSceneSetup으로 빈 씬에 새로 깔면 이동·사격만 되는 맨몸 Player가 나온다 —
@@ -32,10 +32,10 @@ public static partial class GameFlowSceneSetup
     private const string TutorialScenePath = ScenesFolder + "/TutorialScene.unity";
 
     /// <summary>
-    /// 보스 스테이지 씬. 파일 이름은 그대로 SampleScene이다 — 빌드 세팅과 프로젝트
-    /// 기본 씬 설정이 이 이름을 참조하고 있어, 이름을 바꾸면 그 참조들이 깨진다.
+    /// 보스 스테이지 씬(1장). v1.6.3까지는 SampleScene이었다 — 옛 저장은
+    /// <see cref="SaveGame.Read"/>가 새 이름으로 바꿔 읽는다.
     /// </summary>
-    private const string BossScenePath = ScenesFolder + "/SampleScene.unity";
+    private const string BossScenePath = ScenesFolder + "/Chapter1Scene.unity";
 
     /// <summary>맵 파일 이름(확장자 제외). <c>Assets/Resources/BackGround/source/</c> 에 있어야 한다.</summary>
     private const string StoryStageName = "story_server_room";

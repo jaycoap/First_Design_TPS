@@ -27,7 +27,7 @@ public class TutorialController : MonoBehaviour
     public static bool Running => Active != null;
 
     [Tooltip("전부 마쳤을 때(또는 ESC로 건너뛸 때) 불러올 씬 이름 — 보스 스테이지")]
-    [SerializeField] private string nextScene = "SampleScene";
+    [SerializeField] private string nextScene = "Chapter1Scene";
     [Tooltip("표적을 플레이어 앞 이 거리(캐릭터 키 배수)에 놓는다")]
     [SerializeField] private float targetDistance = 9f;
     [Tooltip("단계를 마친 뒤 다음 안내가 뜨기까지의 여유(초). 방금 뭘 했는지 읽을 틈을 준다.")]

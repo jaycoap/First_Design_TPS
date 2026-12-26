@@ -107,7 +107,7 @@ New Input System + URP 기준. 아래 순서대로 에디터에서 연결하면 
 - 재시작 전에 `TimeShiftController.ResetGlobalState()`로 씬을 넘어 남는 static 상태를 비운다.
   이걸 빼먹으면 **시간역행 도중에 죽었을 때** `RewindActive`가 true인 채로 새 씬이 시작돼
   조준·발사가 영영 잠긴다.
-- 씬은 Build Settings에 등록돼 있어야 한다(현재 `SampleScene` 등록 완료).
+- 씬은 Build Settings에 등록돼 있어야 한다(현재 `Chapter1Scene` 등록 완료).
 
 ## 6. 발사 테스트
 - Cube 하나 만들고 `TargetDummy` 추가 → 쏘면 빨갛게 깜빡이고 체력 0에 파괴됨.
@@ -724,7 +724,7 @@ CharacterController는 **스스로 겹침을 풀지 못하기 때문이다** —
 
 ## 17. 스토리 → 튜토리얼 → 보스 흐름
 
-전체 진행 순서: **스토리 씬(서사) → 튜토리얼 씬(조작 훈련) → 보스 씬(`SampleScene`)**.
+전체 진행 순서: **스토리 씬(서사) → 튜토리얼 씬(조작 훈련) → 보스 씬(`Chapter1Scene`)**.
 세 씬 다 각자 독립된 맵·아레나 벽을 갖는다.
 
 ### 맵 파일
@@ -817,11 +817,11 @@ CharacterController는 **스스로 겹침을 풀지 못하기 때문이다** —
 | 씬 | 맵 | 컨트롤러 | 다음 씬 |
 |---|---|---|---|
 | `StoryScene` | 서버실(스토리용) | `StoryController` | `TutorialScene` |
-| `TutorialScene` | 코리도어(튜토리얼용) | `TutorialController` | `SampleScene`(보스) |
-| `SampleScene` | 보스 아레나(기존) | `BossController` 등 기존 그대로 | — |
+| `TutorialScene` | 코리도어(튜토리얼용) | `TutorialController` | `Chapter1Scene`(보스) |
+| `Chapter1Scene` | 보스 아레나(기존) | `BossController` 등 기존 그대로 | — |
 
-`SampleScene`이라는 파일명은 그대로 둔다 — 빌드 세팅과 프로젝트 기본 씬 설정이
-이 이름을 참조하고 있어, 이름을 바꾸면 그 참조들이 깨진다. 내용상 "보스 씬"이다.
+`Chapter1Scene`은 v1.6.3까지 `SampleScene`이었다. 옛 이름으로 남은 저장 파일은
+`SaveGame.Read`가 새 이름으로 바꿔 읽는다. 씬 이름을 또 바꿀 때도 같은 처리가 필요하다.
 
 ### 스토리 씬 (`StoryController`)
 

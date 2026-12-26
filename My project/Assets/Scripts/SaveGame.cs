@@ -34,7 +34,8 @@ public static class SaveGame
         public int upgrades;   // 이 씬에 올 때까지 골랐어야 할 강화 수(= 정화한 행성 수)
     }
 
-    private const string BossScene = "SampleScene", Chapter2 = "Chapter2Scene", Chapter3 = "Chapter3Scene";
+    private const string BossScene = "Chapter1Scene", Chapter2 = "Chapter2Scene", Chapter3 = "Chapter3Scene";
+    private const string OldBossScene = "SampleScene";   // v1.6.3까지의 1장 보스 씬 이름. 그때의 저장도 읽는다
 
     private static readonly Stage[] Stages =
     {
@@ -151,6 +152,7 @@ public static class SaveGame
             string path = PathOf(slot);
             if (!File.Exists(path)) return null;
             var data = JsonUtility.FromJson<Data>(File.ReadAllText(path));
+            if (data != null && data.scene == OldBossScene) data.scene = BossScene;
             int stage = data != null ? FindStage(data.scene) : -1;
             if (stage < 0) return null;
             data.step = Mathf.Clamp(data.step, 0, StepCount(stage) - 1);

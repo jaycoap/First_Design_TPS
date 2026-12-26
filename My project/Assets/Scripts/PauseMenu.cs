@@ -16,7 +16,7 @@ public class PauseMenu : MonoBehaviour
 
     private static readonly string[] BattleScenes =
     {
-        "SampleScene", "Chapter2Scene", "Chapter3Scene",
+        "Chapter1Scene", "Chapter2Scene", "Chapter3Scene",
         PlanetInfo.EchoDeck, PlanetInfo.Verdia, PlanetInfo.Ignis, PlanetInfo.Rubra, PlanetInfo.Glacia,
     };
 
