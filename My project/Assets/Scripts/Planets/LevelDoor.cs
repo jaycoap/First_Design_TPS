@@ -104,7 +104,7 @@ public class LevelDoor : MonoBehaviour
         if (want != _wasOpening)
         {
             _wasOpening = want;
-            GameSfx.PlayAt(Sfx.BossSwing, transform.position, volume: 0.35f, pitch: want ? 0.55f : 0.45f);
+            GameSfx.PlayAt(want ? Sfx.DoorOpen : Sfx.DoorClose, transform.position);
         }
         _open = Mathf.MoveTowards(_open, want ? 1f : 0f, Time.deltaTime / SlideTime);
         float slide = Mathf.SmoothStep(0f, SlideMeters, _open) * _k;

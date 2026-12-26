@@ -115,6 +115,13 @@ public static class PlayerAnimatorSetup
             });
 
             // 루트 스테이트머신 상태 초기화
+            controller.AddParameter(new AnimatorControllerParameter
+            {
+                name = "MoveRate",   // 걷기·달리기 재생 속도. 실제 이동 속도를 따르고, 뒷걸음이면 음수다
+                type = AnimatorControllerParameterType.Float,
+                defaultFloat = 1f
+            });
+
             var sm = controller.layers[0].stateMachine;
             var existing = sm.states;
             foreach (var cs in existing) sm.RemoveState(cs.state);
@@ -129,6 +136,8 @@ public static class PlayerAnimatorSetup
 
             var walk = sm.AddState("Walk", new Vector3(500, 60, 0));
             walk.motion = walkClip;
+            walk.speedParameterActive = true;
+            walk.speedParameter = "MoveRate";
             walk.iKOnFeet = true;
 
             var startRun = sm.AddState("Idle To Running", new Vector3(720, 60, 0));
@@ -138,6 +147,8 @@ public static class PlayerAnimatorSetup
 
             var run = sm.AddState("Rifle Run", new Vector3(940, 60, 0));
             run.motion = runClip;
+            run.speedParameterActive = true;
+            run.speedParameter = "MoveRate";
             run.iKOnFeet = true;
 
             sm.defaultState = idle;

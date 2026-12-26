@@ -128,7 +128,7 @@ public class Voyage : ChapterOpening
 
         // 6) 강하 — 행성으로 날아 들어가 작아진다
         CutsceneDialogue.Hide();
-        GameSfx.Play(Sfx.BossRush, 0.8f, 0.6f);
+        GameSfx.Play(Sfx.EngineBoost);
         Vector3 heading = (_route.to == "echo" ? new Vector3(70f, -4f, 300f) : to.position).normalized;
         for (float t = 0f; t < 3.2f; t += Time.deltaTime)
         {
@@ -164,7 +164,7 @@ public class Voyage : ChapterOpening
 
     private IEnumerator Jump()
     {
-        GameSfx.Play(Sfx.BossCharge, 0.7f, 0.7f);
+        GameSfx.Play(Sfx.DriveCharge);
         for (float t = 0f; t < 1.7f; t += Time.deltaTime)
         {
             float k = t / 1.7f;
@@ -173,7 +173,7 @@ public class Voyage : ChapterOpening
             _shake = k * 0.10f;
             yield return null;
         }
-        GameSfx.Play(Sfx.BossTeleport, 1f, 0.55f);
+        GameSfx.Play(Sfx.JumpDrive);
         StartCoroutine(Flash(0f, 1f, 0.9f));
         for (float t = 0f; t < 0.95f; t += Time.deltaTime)
         {

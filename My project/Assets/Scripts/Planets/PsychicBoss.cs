@@ -102,7 +102,7 @@ public abstract class PsychicBoss : HumanBoss
         PatternFx.Crack(at, size * 0.9f, Fx, K, 1.6f);
         PatternFx.Debris(at, Fx, K, 5, 3.5f);
         PatternFx.DustRing(at, size * 0.8f, Fx, K, 5);
-        GameSfx.PlayAt(Sfx.Impact, at, volume: 0.5f, pitch: 0.6f);
+        GameSfx.PlayAt(Sfx.RockLift, at);
         return Take(Chunk(at + Vector3.down * size * 0.4f * K, size, shape), size, right);
     }
 
@@ -123,7 +123,7 @@ public abstract class PsychicBoss : HumanBoss
     protected IEnumerator Hurl(int count, float gap, int splinters)
     {
         Rig.Act(Lift, 0.45f);
-        GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.7f, pitch: 0.8f);
+        GameSfx.PlayAt(Sfx.PsyLift, BodyCenter);
         Shake(0.25f);
         var go = new bool[count];
         var load = new List<Held>();
@@ -172,7 +172,7 @@ public abstract class PsychicBoss : HumanBoss
             h.t.position = from + back * Mathf.SmoothStep(0f, 1f, t / Wind) + Random.insideUnitSphere * 0.04f * K;
             yield return null;
         }
-        GameSfx.PlayAt(Sfx.BossSwing, h.t.position, volume: 0.7f, pitch: 0.7f);
+        GameSfx.PlayAt(Sfx.PsyThrow, h.t.position);
         Vector3 start = h.t.position;
         PatternFx.Sparks(start, aim - start, 20f, 10, 9f, Fx, K);
         for (float t = 0f; t < 1f; t += Time.deltaTime / Fly) { h.t.position = Vector3.Lerp(start, aim + Vector3.up * 0.3f * K, t * t); yield return null; }
@@ -233,7 +233,7 @@ public abstract class PsychicBoss : HumanBoss
         }
         yield return lane;
         Shake(0.5f);
-        GameSfx.PlayAt(Sfx.MeteorImpact, centre, volume: 0.7f, pitch: 0.75f);
+        GameSfx.PlayAt(Sfx.RockCrash, centre);
         PatternFx.Sparks(centre, Vector3.up, 180f, 34, 9f, Fx, K);
         PatternFx.Slam(centre - up, 1.5f, Fx, K);
         Drop(pair[0], true);
@@ -245,7 +245,7 @@ public abstract class PsychicBoss : HumanBoss
     protected IEnumerator SpearCage(int count, float gap)
     {
         Rig.Act(Lift, 0.4f);
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter, volume: 0.7f, pitch: 0.8f);
+        GameSfx.PlayAt(Sfx.SpearHum, BodyCenter);
         var spears = new Held[count];
         var go = new bool[count];
         float turn = Random.value * 360f, born = Time.time;
@@ -300,7 +300,7 @@ public abstract class PsychicBoss : HumanBoss
             yield return null;
         }
         yield return lane;
-        GameSfx.PlayAt(Sfx.BossSwing, h.t.position, volume: 0.5f, pitch: 1.6f);
+        GameSfx.PlayAt(Sfx.SpearThrow, h.t.position);
         Vector3 a = h.t.position, b = end + Vector3.up * 0.9f * K;
         PatternFx.Scar(floor, end, Tint, 0.35f, 0.7f, K);
         for (float t = 0f; t < 1f; t += Time.deltaTime / Fly) { h.t.position = Vector3.Lerp(a, b, t); yield return null; }
@@ -317,7 +317,7 @@ public abstract class PsychicBoss : HumanBoss
         var cc = Target.GetComponent<CharacterController>();
         var player = Target.GetComponent<PlayerController>();
         Rig.Act(Clutch, 0.3f, true);
-        GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.9f, pitch: 0.6f);
+        GameSfx.PlayAt(Sfx.PsyGrip, BodyCenter);
         if (_grip == null)
         {
             _grip = new LineRenderer[3];
@@ -363,7 +363,7 @@ public abstract class PsychicBoss : HumanBoss
         }
         // 힘이 되튀어 비틀거린다
         PatternFx.Sparks(Target.position + Vector3.up * K, Vector3.up, 180f, 30, 8f, Fx, K);
-        GameSfx.PlayAt(Sfx.CritImpact, Target.position, volume: 0.8f, pitch: 0.9f);
+        GameSfx.PlayAt(Sfx.GripBreak, Target.position);
         Stagger(2.2f, 1.25f);
     }
 

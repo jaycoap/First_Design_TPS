@@ -39,6 +39,18 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
     protected abstract void CancelAttack();
     protected abstract void ShowHit(bool on);
 
+    /// <summary>맞을 때와 부서질 때의 소리 — 몸의 재질을 따른다.</summary>
+    protected virtual Sfx HitSound => Sfx.HitCrystal;
+    protected virtual Sfx DeathSound => Sfx.CrawlerDeath;
+    /// <summary>쓰러지는 데 걸리는 시간(초). 이만큼 몸이 남아 있다가 흩어진다. 판정은 곧바로 끝난다.</summary>
+    protected virtual float DyingTime => 0f;
+    /// <summary>쓰러지는 동안 매 프레임. u는 0→1.</summary>
+    protected virtual void Dying(float u) { }
+    /// <summary>맞아서 움찔한다. push는 몸 기준으로 밀리는 방향(x 오른쪽, z 앞), power는 0~1.</summary>
+    protected virtual void Flinch(Vector3 push, float power) { }
+    /// <summary>되감기로 되살아났다. 쓰러지며 흐트러진 몸을 되돌린다.</summary>
+    protected virtual void Revived() { }
+
     public bool IsDead => _health <= 0f;
     public float Health => _health;
     /// <summary>난이도 배율까지 곱한 실제 최대 체력.</summary>
@@ -70,12 +82,22 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
         e._born = Time.time;
         go.AddComponent<TimeRewindable>();   // Awake에서 IRewindableExtra를 찾으므로 뒤에 붙인다
         e.Burst(0.8f);
-        GameSfx.PlayAt(Sfx.BossTeleport, go.transform.position, volume: 0.5f, pitch: 1.5f);
+        GameSfx.PlayAt(Sfx.EnemySpawn, go.transform.position);
         return e;
     }
 
+    private float _fellAt = -1f;
+
     private void Update()
     {
+        if (IsDead && _fellAt >= 0f)
+        {
+            float u = (Time.time - _fellAt) / DyingTime;
+            if (u < 1f) { Dying(u); return; }
+            _fellAt = -1f;
+            Burst(DeathBurst);
+            Body.gameObject.SetActive(false);
+        }
         if (IsDead || Target == null) return;
 
         bool hit = Time.time < _hitUntil;
@@ -199,10 +221,16 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
         if (amount <= 0f) return;
         _health = Mathf.Max(0f, _health - amount);
         _hitUntil = Time.time + 0.08f;
+        GameSfx.PlayAt(HitSound, hitPoint, pitch: Random.Range(0.94f, 1.06f));
+
+        Vector3 push = transform.InverseTransformDirection(transform.position - Target.position);
+        push.y = 0f;
+        Flinch(push.normalized, IsDead ? 1f : Mathf.Clamp(amount / 45f, 0.15f, 1f));
         if (!IsDead) return;
 
-        Burst(DeathBurst);
-        GameSfx.PlayAt(Sfx.MeteorImpact, transform.position, volume: 0.7f, pitch: 1.3f);
+        GameSfx.PlayAt(DeathSound, BodyCenter);
+        if (DyingTime > 0f) _fellAt = Time.time;
+        else Burst(DeathBurst);
         SetAlive(false);
     }
 
@@ -211,6 +239,7 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
     {
         if (IsDead) return;
         _health = 0f;
+        _fellAt = -1f;
         Burst(DeathBurst);
         SetAlive(false);
     }
@@ -220,8 +249,11 @@ public abstract class EtherEnemy : MonoBehaviour, IDamageable, IRewindableExtra
         CancelAttack();
         _hitShown = false;
         ShowHit(false);
-        Body.gameObject.SetActive(alive);
+        if (alive) _fellAt = -1f;
+        Body.gameObject.SetActive(alive || _fellAt >= 0f);
         _collider.enabled = alive;
+        foreach (var p in GetComponentsInChildren<BodyPart>(true)) p.GetComponent<Collider>().enabled = alive;
+        if (alive) Revived();
     }
 
     protected void Burst(float size) => Effect(BossRadialMode.Burst, BodyCenter, size, 0.35f, flat: false);

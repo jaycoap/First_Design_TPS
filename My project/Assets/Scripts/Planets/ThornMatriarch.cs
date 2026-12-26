@@ -15,6 +15,9 @@ public class ThornMatriarch : PsychicBoss
     protected override float MaxHealth => 2700f;
     protected override Color Tint => new Color(0.5f, 1f, 0.3f);
     protected override PatternFx.Theme Fx => PatternFx.Thorn;
+    public override Sfx Cry => Sfx.MatriarchCry;
+    protected override Sfx HitSound => Sfx.HitFlesh;
+    protected override Sfx GroundSound => Sfx.ThornGrow;
     protected override int PatternCount => 6;
     protected override string ModelPath => "Planets/boss_verdia";
     protected override float Radius => 0.5f;
@@ -68,15 +71,27 @@ public class ThornMatriarch : PsychicBoss
     public override string Hint(bool ko) => !Shielded ? base.Hint(ko)
         : ko ? "이어진 두 꽃봉오리가 보호막을 만들고 있습니다. 과거의 관리자님과 함께 부수십시오." : "Two linked bulbs feed that shield. Break them together with your past self.";
 
+    protected override void Dying(float u)
+    {
+        base.Dying(u);
+        SwayHair();
+    }
+
+    /// <summary>덩굴 머리카락: 숨 쉬듯 흔들리고, 고개를 숙여도 등 뒤로 늘어진다.</summary>
+    private void SwayHair()
+    {
+        Vector3 face = Quaternion.Inverse(transform.rotation) * (Rig.Joint(HumanRig.Head).rotation * Vector3.forward);
+        float bow = Mathf.Atan2(-face.y, face.z) * Mathf.Rad2Deg;
+        for (int i = 0; i < 6; i++)
+            if (_hair[i] != null)
+                _hair[i].localRotation = _hairRest[i] * Quaternion.Euler(-bow * 0.7f + 5f * Mathf.Sin(Time.time * 1.6f + i * 1.1f), 0f, 6f * Mathf.Sin(Time.time * 1.2f + i * 0.9f));
+    }
+
     protected override void Animate()
     {
         base.Animate();
         PatternFx.Motes(transform.position, 1.3f, 2.8f, Fx, K, Shielded ? 26f : 9f);
-        // 덩굴 머리카락: 숨 쉬듯 흔들리고, 고개를 숙여도 등 뒤로 늘어진다
-        float bow = Mathf.DeltaAngle(0f, (Quaternion.Inverse(transform.rotation) * Rig.Joint(HumanRig.Head).rotation).eulerAngles.x);
-        for (int i = 0; i < 6; i++)
-            if (_hair[i] != null)
-                _hair[i].localRotation = _hairRest[i] * Quaternion.Euler(-bow * 0.7f + 5f * Mathf.Sin(Time.time * 1.6f + i * 1.1f), 0f, 6f * Mathf.Sin(Time.time * 1.2f + i * 0.9f));
+        SwayHair();
 
         // 고비: 체력이 2/3, 1/3이 되면 한 번씩 몸을 감싼다
         if (_bulbs == null && !Staggered && _shieldsUsed < 2 && Health01 < (_shieldsUsed == 0 ? 0.68f : 0.34f)) RaiseShield();
@@ -113,7 +128,7 @@ public class ThornMatriarch : PsychicBoss
         _bulbs = TwinCrystal.SpawnPair(a, b, Unit);
         var stats = Target.GetComponent<PlayerStats>();
         if (stats.TimeForce < 60f) stats.AddTimeForce(60f - stats.TimeForce);
-        GameSfx.PlayAt(Sfx.BossRoar, BodyCenter, volume: 0.6f, pitch: 1.3f);
+        GameSfx.PlayAt(Sfx.MatriarchCry, BodyCenter);
     }
 
     protected override IEnumerator Pattern(int index)
@@ -148,7 +163,7 @@ public class ThornMatriarch : PsychicBoss
             if (i == 0)
             {
                 Rig.tremble = 0.4f;
-                GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.6f, pitch: 1.5f);
+                GameSfx.PlayAt(Sfx.ThornHiss, BodyCenter);
                 for (float t = 0f; t < 0.35f; t += Time.deltaTime) { PatternFx.Gather(BodyCenter, 1.8f, Fx, K, 90f); yield return null; }
                 Rig.tremble = 0f;
             }
@@ -160,7 +175,7 @@ public class ThornMatriarch : PsychicBoss
             yield return LaneStrike(from, to, 0.8f, i == 0 ? 0.62f : Enraged ? 0.42f : 0.5f, 17f, () => Echo(0.45f));
             Rig.Act(i % 2 == 0 ? Slash : SlashLeft, 0.09f, true);
             Trails(true);
-            GameSfx.PlayAt(Sfx.BossSwing, BodyCenter, volume: 0.7f, pitch: 1.35f);
+            GameSfx.PlayAt(Sfx.VineSlash, BodyCenter);
             float len = Vector3.Distance(from, to) / K;
             // 벤 자리: 바닥에 긴 자국이 남고, 몸을 돌며 초승달이 따라간다
             PatternFx.Scar(from, to, Tint, 0.7f, 0.9f, K);
@@ -203,7 +218,7 @@ public class ThornMatriarch : PsychicBoss
             Trails(true);
             Echo(0.4f);
             PatternFx.DustRing(transform.position, 1.6f, Fx, K, 10);
-            GameSfx.PlayAt(Sfx.BossRush, BodyCenter, volume: 0.6f, pitch: 1.4f);
+            GameSfx.PlayAt(Sfx.VineCrack, BodyCenter);
             float top = Mathf.Min(4.2f, Headroom);
             for (float t = 0f; t < 1f; t += Time.deltaTime / 0.32f) { Air = top * (1f - (1f - t) * (1f - t)); yield return null; }
             Air = top;
@@ -244,7 +259,7 @@ public class ThornMatriarch : PsychicBoss
                 StartCoroutine(LaneStrike(from + dir * 1.1f * K, end, 0.75f, delay, 18f, () => Thorns(from, dir, end)));
             }
             yield return new WaitForSeconds(delay * 0.55f);
-            GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.4f, pitch: 0.8f);
+            GameSfx.PlayAt(Sfx.ThornHiss, BodyCenter, volume: 0.7f, pitch: 0.8f);
             yield return new WaitForSeconds(delay * 0.45f + 0.15f);
             Shake(0.35f);
         }
@@ -258,7 +273,7 @@ public class ThornMatriarch : PsychicBoss
         PatternFx.Scar(from + dir * K, end, Tint, 0.45f, 1.1f, K);
         for (float d = 2f; d < len; d += 2.1f)
             StartCoroutine(Thorn(from + dir * d * K));
-        GameSfx.PlayAt(Sfx.BossSwing, end, volume: 0.3f, pitch: 0.8f);
+        GameSfx.PlayAt(Sfx.ThornGrow, end);
     }
 
     private IEnumerator Thorn(Vector3 at)
@@ -290,7 +305,7 @@ public class ThornMatriarch : PsychicBoss
         const float Warn = 0.9f;
         float sign = Random.value < 0.5f ? -1f : 1f, yaw = YawTo(transform.position, PlayerFlat) + 90f;
         float total = Enraged ? 900f : 660f, speed = 0f, turned = 0f, nextHit = 0f;
-        GameSfx.PlayAt(Sfx.BossRoar, BodyCenter, volume: 0.4f, pitch: 1.5f);
+        GameSfx.PlayAt(Sfx.MatriarchCry, BodyCenter, volume: 0.7f, pitch: 1.15f);
         Rig.Act(Spread, 0.5f);
         Locked = true;
         float face = transform.eulerAngles.y;

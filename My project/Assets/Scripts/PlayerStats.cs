@@ -159,13 +159,18 @@ public class PlayerStats : MonoBehaviour, IDamageable
         if (_controller != null && _controller.IsInvulnerable)
         {
             AddTimeForce(timeForceOnDodge);
+            if (Time.time > _dodgedAt + 0.5f) GameSfx.Play(Sfx.Dodge);
+            _dodgedAt = Time.time;
             return;
         }
 
         _health = Mathf.Max(0f, _health - amount);
         GameSfx.Play(Sfx.PlayerHurt); // 회피(구르기)로 흘렸을 때는 위에서 이미 빠져나갔다
+        if (_controller != null && _controller.Motion != null) _controller.Motion.Hurt(-hitNormal, amount / 25f);
         if (IsDead) Die();
     }
+
+    private float _dodgedAt = -1f;
 
     /// <summary>사망 처리: 쓰러지는 모션을 재생하고 게임 오버 화면 타이밍을 기록한다.</summary>
     private void Die()

@@ -1322,7 +1322,7 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
 
         // --- 1) 사라짐 ---
         Warp();
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 1.15f);
+        GameSfx.PlayAt(Sfx.BossVanish, BodyCenter());
         if (_cam != null) _cam.AddShake(0.3f, 0.25f);
         yield return new WaitForSeconds(teleportVanishTime * 0.5f);
         SetHidden(true);
@@ -1350,7 +1350,7 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
         yield return new WaitForSeconds(teleportAppearTime * 0.5f);
         SetHidden(false);
         Warp();
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 0.75f);
+        GameSfx.PlayAt(Sfx.BossAppear, BodyCenter());
         if (_cam != null) { _cam.AddShake(0.6f, 0.4f); _cam.AddFovKick(4f); }
 
         // --- 4) 겨눔: 왼팔을 뻗고 충전 ---
@@ -1405,7 +1405,7 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
 
         // --- 7) 지상 복귀 ---
         Warp();
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 0.9f);
+        GameSfx.PlayAt(Sfx.BossAppear, BodyCenter(), pitch: 1.1f);
         SetHidden(true);
         yield return new WaitForSeconds(teleportVanishTime * 0.5f);
         ReturnToArena();
@@ -1619,7 +1619,7 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
         Vector3 from = MuzzlePoint();
         if (_orb != null) _orb.Burst();
         _muzzleFx?.Fire(from, dir);
-        GameSfx.PlayAt(Sfx.BossLaser, from, pitch: 1.3f); // 레이저보다 가볍고 높게
+        GameSfx.PlayAt(Sfx.OrbBurst, from, pitch: 1.1f); // 레이저보다 가볍고 높게
         if (_cam != null) _cam.AddShake(0.18f, 0.18f);
 
         BossOrb.Launch(from, dir, _k, bossColor, orbDamage, orbRadius * _k,
@@ -1794,7 +1794,7 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
 
         // 1) 사라짐: 제자리에서 번쩍인 뒤 모습을 감춘다
         Warp();
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 1.15f); // 사라질 때는 높게
+        GameSfx.PlayAt(Sfx.BossVanish, BodyCenter(), pitch: 1.1f); // 사라질 때는 높게
         if (_cam != null) _cam.AddShake(0.15f, 0.2f);
         yield return new WaitForSeconds(teleportVanishTime * 0.5f);
         SetHidden(true);
@@ -1813,7 +1813,7 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
         yield return new WaitForSeconds(teleportAppearTime * 0.5f);
         SetHidden(false);
         Warp();
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 0.8f); // 나타날 때는 낮고 무겁게
+        GameSfx.PlayAt(Sfx.BossAppear, BodyCenter()); // 나타날 때는 낮고 무겁게
         if (_cam != null) { _cam.AddShake(0.45f, 0.35f); _cam.AddFovKick(-2.5f); }
 
         // 등장 충격파는 2단계부터다 — 1단계 텔레포트는 '접근'만 하고 아무것도 터뜨리지 않는다.
@@ -2346,6 +2346,8 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
         _health = Mathf.Max(0f, _health - amount);
         // 약점(머리 등)에 맞으면 점멸을 길게 줘서 "잘 맞췄다"가 화면으로 드러나게 한다
         _flashUntil = Time.time + (part != null && part.IsWeakPoint ? 0.16f : 0.07f);
+        if (_targetT != null) _rig?.Kick(transform.position - _targetT.position, Mathf.Clamp(amount / 60f, 0.12f, 1f));
+        GameSfx.PlayAt(Sfx.HitFlesh, hitPoint, volume: 0.7f, pitch: Random.Range(0.72f, 0.82f));
 
         if (_health <= 0f)
         {
@@ -2427,7 +2429,7 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
         if (broken)
         {
             // 두 시간의 흐름이 맞부딪쳐, 되돌리던 상처가 도로 벌어진다
-            GameSfx.PlayAt(Sfx.CritImpact, BodyCenter(), pitch: 0.6f);
+            GameSfx.PlayAt(Sfx.GripBreak, BodyCenter(), pitch: 0.8f);
             _roarAura?.Burst();
             float from = _health;
             for (float t = 0f; TimeShiftController.RewindActive; t += Time.deltaTime)
@@ -2491,7 +2493,7 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
 
         if (animator != null && animator.runtimeAnimatorController != null) animator.Play("Idle", 0, 0f);
         SetAnimSpeed(1f);
-        GameSfx.PlayAt(Sfx.BossDeath, BodyCenter(), volume: 0.8f, pitch: 1.1f);   // 고통스러운 울음
+        GameSfx.PlayAt(reversalHealthRatio > 0f ? Sfx.BossDeath : Sfx.BossPain, BodyCenter());   // 최종전에서는 마지막 울음이다
         _cam?.SetCinematicFocus(transform, BossWorldHeight);
         if (_cam != null) _cam.AddShake(0.6f, 0.5f);
 
@@ -2524,7 +2526,7 @@ public partial class BossController : MonoBehaviour, IDamageable, IRewindableExt
         Vector3 escapePoint = transform.position;
         _roarAura?.Burst();
         Warp();
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter(), pitch: 1.15f);
+        GameSfx.PlayAt(Sfx.BossVanish, BodyCenter(), pitch: 0.9f);
         if (_cam != null) { _cam.AddShake(0.8f, 0.5f); _cam.AddFovKick(8f); }
         SetHidden(true);
         _roarAura?.SetPower(0f);

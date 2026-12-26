@@ -198,7 +198,7 @@ public class TwinCrystal : MonoBehaviour, IDamageable
                 _health = MaxHealth;
                 _collider.enabled = true;
                 Pop();
-                GameSfx.PlayAt(Sfx.BossCharge, transform.position, volume: 0.5f, pitch: 0.8f);
+                GameSfx.PlayAt(Sfx.CrystalGrow, transform.position);
             }
         }
         else if (Time.time - _lastHit > RegenDelay)
@@ -234,7 +234,7 @@ public class TwinCrystal : MonoBehaviour, IDamageable
         // 부서진 동안엔 겨눌 수 없다. 콜라이더만 끄고 오브젝트는 살려 둔다(되살아나야 한다).
         _collider.enabled = false;
         Pop();
-        GameSfx.PlayAt(Sfx.CritImpact, transform.position);
+        GameSfx.PlayAt(Sfx.CrystalBreak, transform.position);
     }
 
     private void Pop()

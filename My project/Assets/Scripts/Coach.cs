@@ -171,7 +171,7 @@ public class Coach : MonoBehaviour
         }
         _cues.Add(cue);
         Move(cue, 0f);
-        GameSfx.Play(Sfx.Reload, volume: 0.35f, pitch: 1.9f);
+        GameSfx.Play(Sfx.CueIn);
     }
 
     private static void Left(RectTransform rt, float x, Vector2 size)
@@ -235,7 +235,7 @@ public class Coach : MonoBehaviour
         c.closing = true;
         c.learnedAt = Time.unscaledTime;
         GuideBook.MarkSeen(c.id);
-        GameSfx.Play(Sfx.Reload, volume: 0.45f, pitch: 2.3f);
+        GameSfx.Play(Sfx.CueDone);
     }
 
     /// <summary>해 보지 않고 지나갔다 — 조금 뒤 같은 상황이 오면 다시 알려 준다. 세 번이면 아는 것으로 친다.</summary>
@@ -440,7 +440,7 @@ public class Coach : MonoBehaviour
                   null, () => _player.IsRolling || _escapedFor > 0.25f, 3f)) return;
         _slow = true;
         _slowUntil = Time.unscaledTime + 2.6f;
-        GameSfx.Play(Sfx.TimeSupport, volume: 0.5f, pitch: 0.6f);
+        GameSfx.Play(Sfx.Danger);
     }
 
     private void UpdateSlow()

@@ -121,7 +121,7 @@ public class JumpMap : MonoBehaviour
 
                 case Kind.Crumbling:
                     float since = Time.time - p.touched;
-                    if (on && since > CrumbleDelay + CrumbleGone + 0.5f) { p.touched = Time.time; if (_crumbleTold++ < 2) Coach.Pop(p.home + Vector3.up * 0.6f * _k, "무너진다!", "It's crumbling!", new Color(1f, 0.5f, 0.3f)); GameSfx.PlayAt(Sfx.Impact, p.home, volume: 0.6f, pitch: 0.5f); }
+                    if (on && since > CrumbleDelay + CrumbleGone + 0.5f) { p.touched = Time.time; if (_crumbleTold++ < 2) Coach.Pop(p.home + Vector3.up * 0.6f * _k, "무너진다!", "It's crumbling!", new Color(1f, 0.5f, 0.3f)); GameSfx.PlayAt(Sfx.Crumble, p.home); }
                     since = Time.time - p.touched;
                     bool gone = since > CrumbleDelay && since < CrumbleDelay + CrumbleGone;
                     p.box.enabled = !gone;
@@ -141,7 +141,7 @@ public class JumpMap : MonoBehaviour
         _stats.TakeDamage(FallDamage * Balance.EnemyDamage, feet, Vector3.up);
         if (_stats.IsDead) return;
         Teleport(_player, _hasSafe ? _safe : NearestLedge(feet));
-        GameSfx.Play(Sfx.BossTeleport, volume: 0.6f, pitch: 1.3f);
+        GameSfx.Play(Sfx.FallBack);
     }
 
     /// <summary>아직 어떤 디딤판도 밟지 않고 떨어졌을 때 돌아갈 곳.</summary>

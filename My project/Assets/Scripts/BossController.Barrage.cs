@@ -96,7 +96,7 @@ public partial class BossController
         _busy = true;
         EnsureBullets();
         Warp();
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter());
+        GameSfx.PlayAt(Sfx.BossVanish, BodyCenter());
         SetHidden(true);
         yield return new WaitForSeconds(0.5f);
         WarpTo(ArenaCenter);
@@ -160,7 +160,7 @@ public partial class BossController
             Warp();
             WarpTo(center);
             Warp();
-            GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter());
+            GameSfx.PlayAt(Sfx.BossAppear, BodyCenter(), volume: 0.7f);
         }
         GameSfx.PlayAt(Sfx.BossCharge, BodyCenter(), volume: 0.8f);
         Dial(8f, 1.3f, Random.value * 30f, PlanetColors[pattern]);
@@ -217,7 +217,7 @@ public partial class BossController
     {
         float yaw = YawToPlayer();
         for (int i = 0; i < n; i++) _bullets.Fire(Core, yaw + (i - (n - 1) * 0.5f) * spread, speed, barrageDamage, Color.white, radius: 0.26f);
-        GameSfx.PlayAt(Sfx.GhostFire, BodyCenter(), volume: 0.6f, pitch: 0.8f);
+        GameSfx.PlayAt(Sfx.BossBullets, BodyCenter(), volume: 0.8f, pitch: 0.9f);
     }
 
     /// <summary>촘촘한 고리. 틈이 옆으로 옮겨 가므로 고리가 올 때마다 자리를 바꿔야 한다.</summary>
@@ -231,7 +231,7 @@ public partial class BossController
             Vector3 gapDir = Quaternion.Euler(0f, gapYaw, 0f) * Vector3.forward;
             PatternFx.Scar(Core + gapDir * 1.2f * _k, Core + gapDir * 6f * _k, PlanetColors[r % 6], 0.35f, 0.9f, _k);
             _bullets.Ring(Core, 54, r * 3f, 5.2f, barrageDamage, PlanetColors[r % 6], 0f, gapYaw, tight ? 36f : 44f);
-            GameSfx.PlayAt(Sfx.BossSwing, BodyCenter(), volume: 0.5f, pitch: 0.8f);
+            GameSfx.PlayAt(Sfx.BossBullets, BodyCenter(), pitch: 0.75f);
             if (RngValue() < 0.3f) step = -step;
             gapYaw += step * (28f + 14f * RngValue());
             for (float t = 0f; t < 0.95f; t += Time.deltaTime) { Channel(1f); yield return null; }
@@ -254,7 +254,7 @@ public partial class BossController
                     damage = barrageDamage, color = PlanetColors[(i + w) % 6], radius = 0.22f,
                 });
             }
-            GameSfx.PlayAt(Sfx.TimeSupport, BodyCenter(), volume: 0.7f, pitch: 0.7f);
+            GameSfx.PlayAt(Sfx.CrystalGrow, BodyCenter(), pitch: 0.8f);
             VolleyFx(w, 1.6f);
             // 시간이 멎은 동안 시계판의 바늘이 한 칸씩 끊어 돈다
             int tick = 0;
@@ -290,7 +290,7 @@ public partial class BossController
                 _bullets.Fire(from, yaw, 5.4f, barrageDamage, PlanetColors[w % 6]);
                 if (++columns % 3 == 0) PatternFx.Column(new Vector3(from.x, transform.position.y, from.z), 3f, 0.7f, PlanetColors[w % 6], 0.8f, _k);
             }
-            GameSfx.PlayAt(Sfx.BossRush, BodyCenter(), volume: 0.6f, pitch: 0.7f);
+            GameSfx.PlayAt(Sfx.PsyThrow, BodyCenter(), pitch: 0.8f);
             for (float t = 0f; t < 1.9f; t += Time.deltaTime)
             {
                 if (doubled && t > 0.9f && t - Time.deltaTime <= 0.9f) Fan(5, 16f, 6f);
@@ -370,7 +370,7 @@ public partial class BossController
             }
             _bullets.Ring(Core, 20, l * 9f, 4.8f, barrageDamage, PlanetColors[l % 6], curve);
             if (aimed && l % 3 == 2) Fan(3, 12f, 7.5f);
-            GameSfx.PlayAt(Sfx.GhostFire, BodyCenter(), volume: 0.5f, pitch: 0.7f + 0.05f * l);
+            GameSfx.PlayAt(Sfx.BossBullets, BodyCenter(), volume: 0.8f, pitch: 0.8f + 0.05f * l);
             for (float t = 0f; t < 0.72f; t += Time.deltaTime) { Channel(1f); yield return null; }
         }
     }

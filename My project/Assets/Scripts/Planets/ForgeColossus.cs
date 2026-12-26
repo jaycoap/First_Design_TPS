@@ -18,6 +18,9 @@ public class ForgeColossus : HumanBoss
     protected override float MaxHealth => 2200f;
     protected override Color Tint => new Color(1f, 0.5f, 0.12f);
     protected override PatternFx.Theme Fx => PatternFx.Forge;
+    public override Sfx Cry => Sfx.ForgeRoar;
+    protected override Sfx HitSound => Sfx.HitMetal;
+    protected override Sfx GroundSound => Sfx.LavaErupt;
     protected override int PatternCount => 4;
     protected override string ModelPath => "Planets/boss_ignis";
     protected override float Radius => 0.95f;
@@ -65,7 +68,7 @@ public class ForgeColossus : HumanBoss
         {
             if (Air > 0f || !Room.Contains(transform.position)) return;
             PatternFx.Puff(transform.position + transform.forward * 0.6f * K, Fx, K, 3, 1.3f);
-            GameSfx.PlayAt(Sfx.MeteorImpact, transform.position, volume: 0.16f, pitch: 0.6f);
+            GameSfx.PlayAt(Sfx.HeavyStepMetal, transform.position);
             if (Dist < 9f) Shake(0.08f);
         };
         var h = Model.Parts("Hand_L", "Hand_R");
@@ -167,7 +170,7 @@ public class ForgeColossus : HumanBoss
             bool right = i % 2 == 0;
             float wind = i == 0 ? 0.8f : 0.5f;
             Rig.Act(right ? CockR : CockL, wind * 0.6f);
-            GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.5f, pitch: 0.75f);
+            GameSfx.PlayAt(Sfx.ForgeWind, BodyCenter);
             // 두 걸음 안으로 파고들며 겨눈다
             Vector3 dir = ToPlayer, from = transform.position;
             Vector3 stand = Room.ClampedInside(from + dir * Mathf.Clamp(Dist - 2.2f, 0f, i == 0 ? 6.5f : 3.6f) * K, (Radius + 0.4f) * K);
@@ -184,7 +187,7 @@ public class ForgeColossus : HumanBoss
             }
             Rig.Act(right ? PunchR : PunchL, 0.14f, true);
             Trails(true);
-            GameSfx.PlayAt(Sfx.BossSwing, BodyCenter, volume: 0.7f, pitch: 0.6f);
+            GameSfx.PlayAt(Sfx.ForgePunch, BodyCenter);
             yield return blow;
             Trails(false);
             yield return Wait(0.16f);
@@ -199,7 +202,7 @@ public class ForgeColossus : HumanBoss
         {
             const float Wind = 0.85f;
             Rig.Act(HammerUp, 0.45f);
-            GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.7f, pitch: 0.6f);
+            GameSfx.PlayAt(Sfx.ForgeWind, BodyCenter, pitch: 0.85f);
             Face(PlayerFlat, 60f);
             Vector3 at = transform.position + transform.forward * 2.2f * K;
             Locked = true;
@@ -229,7 +232,7 @@ public class ForgeColossus : HumanBoss
     {
         int side = Random.Range(0, 2), waves = Enraged ? 5 : 3;
         float warn = Enraged ? 0.95f : 1.2f;
-        GameSfx.PlayAt(Sfx.BossRoar, BodyCenter, volume: 0.5f, pitch: 0.8f);
+        GameSfx.PlayAt(Sfx.ForgeRoar, BodyCenter, volume: 0.8f);
         for (int w = 0; w < waves; w++)
         {
             _heat = side;
@@ -246,7 +249,7 @@ public class ForgeColossus : HumanBoss
             Shake(0.45f);
             PatternFx.Slam(transform.position + transform.forward * 0.8f * K, 2f, Fx, K);
             Erupt();
-            GameSfx.PlayAt(Sfx.MeteorImpact, PlayerFlat, volume: 0.45f, pitch: 0.7f);
+            GameSfx.PlayAt(Sfx.LavaErupt, PlayerFlat);
             bool hit = false;
             for (float t = 0f; t < 0.45f; t += Time.deltaTime)
             {
@@ -304,7 +307,7 @@ public class ForgeColossus : HumanBoss
             last = PlayerFlat;
             Vector3 aim = Room.ClampedInside(PlayerFlat + (i % 2 == 0 ? v * 0.9f : Vector3.zero), 0.8f * K);
             StartCoroutine(Lob(aim));
-            GameSfx.PlayAt(Sfx.BossSwing, BodyCenter, volume: 0.5f, pitch: 0.7f);
+            GameSfx.PlayAt(Sfx.LavaLob, BodyCenter);
             yield return Wait(0.22f);
         }
         Rig.Relax();
@@ -319,7 +322,7 @@ public class ForgeColossus : HumanBoss
         for (int i = 0; i < n; i++)
         {
             Rig.Act(Coil, 0.5f);
-            GameSfx.PlayAt(Sfx.BossRoar, BodyCenter, volume: 0.55f, pitch: 0.75f);
+            GameSfx.PlayAt(Sfx.ForgeRoar, BodyCenter, volume: 0.8f, pitch: 0.9f);
             for (float t = 0f; t < 0.7f; t += Time.deltaTime)
             {
                 Rig.tremble = 0.6f * t;

@@ -45,6 +45,7 @@ public static class MenuParts
         trt.offsetMax = new Vector2(-20f, 0f);
 
         var button = img.gameObject.AddComponent<Button>();
+        button.onClick.AddListener(() => GameSfx.Play(Sfx.UiMove));
         button.targetGraphic = img;
         button.navigation = new Navigation { mode = Navigation.Mode.None };   // SPACE·방향키가 버튼을 누르지 않게
         var colors = button.colors;

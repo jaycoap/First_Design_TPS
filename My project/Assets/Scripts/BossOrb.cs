@@ -203,7 +203,7 @@ public class BossOrb : MonoBehaviour
             groundOffset = 0f,
         }, at);
 
-        GameSfx.PlayAt(Sfx.MeteorImpact, at, pitch: Random.Range(1.05f, 1.2f)); // 운석보다 가볍게
+        GameSfx.PlayAt(Sfx.OrbBurst, at, pitch: Random.Range(0.95f, 1.1f)); // 운석보다 가볍게
 
         // 폭발 순간에만 짧게 켜지는 광원(아래 Update가 빠르게 꺼뜨린다)
         _light = _head.gameObject.AddComponent<Light>();

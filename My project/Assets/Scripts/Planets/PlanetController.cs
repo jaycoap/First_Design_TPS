@@ -296,7 +296,7 @@ public partial class PlanetController : ChapterController
     private void Unlock(string pairs)
     {
         Lock(pairs, false);
-        GameSfx.Play(Sfx.TimeSupport, volume: 0.5f, pitch: 1.4f);
+        GameSfx.Play(Sfx.Unlock);
     }
 
     private Vector3 At(char room, float x, float z) => _level[room].At(x, z);
@@ -381,7 +381,7 @@ public partial class PlanetController : ChapterController
         {
             heard = true;
             lamp.enabled = false;
-            GameSfx.Play(Sfx.Reload, volume: 0.6f, pitch: 1.6f);
+            GameSfx.Play(Sfx.LogPlay);
             StartCoroutine(Remember(whoKo, whoEn, memory, thought, lines));
         }, () => !heard && !Fighting && _extra == null);   // 남은 시간을 재는 중에도 멈춰 세우지 않는다
     }
@@ -447,7 +447,7 @@ public partial class PlanetController : ChapterController
         var room = _level[id];
         yield return Enter(id, 2f);
         Seal(room, true);
-        GameSfx.Play(Sfx.BossCharge, volume: 0.6f, pitch: 0.7f);
+        GameSfx.Play(Sfx.Alarm);
         yield return new WaitForSeconds(0.7f);
         for (int w = 0; w < waves.Length; w++)
         {
@@ -463,7 +463,7 @@ public partial class PlanetController : ChapterController
         }
         Stats.Heal(Stats.MaxHealth * 0.4f);
         Seal(room, false);
-        GameSfx.Play(Sfx.TimeSupport, volume: 0.5f, pitch: 1.3f);
+        GameSfx.Play(Sfx.Heal);
     }
 
     /// <summary>봉쇄된 방에서 시간을 되감아 문밖으로 나가 버렸으면 안으로 들여놓는다 — 닫힌 문 앞에 갇히지 않게.</summary>
@@ -474,7 +474,7 @@ public partial class PlanetController : ChapterController
         Vector3 inside = room.ClampedInside(at, 1.3f * K);
         inside.y = room.min.y + 0.08f * K;
         JumpMap.Teleport(Player.transform, inside);
-        GameSfx.Play(Sfx.BossTeleport, volume: 0.5f, pitch: 1.4f);
+        GameSfx.Play(Sfx.FallBack, pitch: 1.2f);
     }
 
     private void Seal(LevelRoom room, bool on)
@@ -527,7 +527,7 @@ public partial class PlanetController : ChapterController
         }
         Destroy(i);
         Kit.Tint(screen, Color.Lerp(_info.accent, Color.white, 0.4f), 3f);
-        GameSfx.Play(Sfx.Reload, pitch: 0.8f);
+        GameSfx.Play(Sfx.ScreenOn);
     }
 
     // ---------- 하수인 ----------
@@ -544,7 +544,7 @@ public partial class PlanetController : ChapterController
         yield return new WaitForSeconds(0.4f);
         _boss = EtherEnemy.Spawn<T>(room.Center, Player.transform, room, Unit);
         Player.ScriptedFace(room.Center);
-        GameSfx.Play(Sfx.BossRoar);
+        GameSfx.Play(_boss.Cry);
         if (!retry)
         {
             var cam = Camera.main.GetComponent<ThirdPersonCamera>();
@@ -593,7 +593,7 @@ public partial class PlanetController : ChapterController
         var cam = Camera.main.GetComponent<ThirdPersonCamera>();
         Player.ScriptedFace(at);
         cam.SetCinematicFocus(root, 3.2f * K);
-        GameSfx.Play(Sfx.TimeSupport);
+        GameSfx.Play(Sfx.UpgradeOpen);
         for (float t = 0f; t < 2.4f; t += Time.deltaTime)
         {
             float e = Mathf.SmoothStep(0f, 1f, t / 1.6f);
@@ -654,7 +654,7 @@ public partial class PlanetController : ChapterController
         if (active && kb != null && kb.vKey.wasPressedThisFrame && _goal != null && _boss == null)
         {
             _pathUntil = Time.time + 5f;
-            GameSfx.Play(Sfx.Reload, volume: 0.4f, pitch: 1.8f);
+            GameSfx.Play(Sfx.Beacon);
         }
         DrawPath();
     }

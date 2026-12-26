@@ -28,18 +28,35 @@ public class EtherWarden : EtherEnemy
 
     protected override float MaxHealth => 1100f;
     protected override float DeathBurst => 3f;
+    protected override float DyingTime => 1.25f;
+    protected override Sfx DeathSound => Sfx.WardenDeath;
+    protected override void Flinch(Vector3 push, float power) => _rig.Kick(push, power);
+    protected override void Revived() { _rig.Settle(); _rig.Relax(0.01f); _rig.floating = true; _fell = false; Body.localPosition = Vector3.zero; }
+
+    /// <summary>떠 있던 힘을 잃고 떨어져 무릎을 꿇은 뒤, 결정이 갈라지며 흩어진다.</summary>
+    protected override void Dying(float u)
+    {
+        if (!_fell) { _fell = true; _fallFrom = Body.localPosition.y; _rig.floating = false; _rig.Act(Broken, 0.5f); }
+        Body.localPosition = Vector3.up * _fallFrom * (1f - Mathf.Clamp01(u / 0.3f) * Mathf.Clamp01(u / 0.3f));
+        _rig.tremble = Mathf.Clamp01((u - 0.45f) * 2.5f);
+        _rig.Update(Time.deltaTime, Vector3.zero);
+    }
+
+    private bool _fell;
+    private float _fallFrom;
+    private static readonly Pose Broken = new Pose().Hips(16f).Back(34f, 8f).Head(30f).ArmL(-44f, 10f, 30f).ArmR(-14f, 24f, 20f).LegL(-92f, 94f, 10f).LegR(-6f, 90f, 8f);
     protected override Vector3 BodyCenter => transform.position + Vector3.up * 1.6f * K;
 
     private EnemyModel _model;
     private HumanRig _rig;
     private Transform _halo;
-    private Vector3 _last;
+    private Vector3 _last, _drift;
     private LineRenderer[] _aims;
     private Quaternion _haloRest;
     private GroundRing _ring;
     private BossFx.ChargeOrb _orb;
     private State _state;
-    private float _stateStart, _nextAttack;
+    private float _stateStart, _nextAttack, _height = 0.28f;
     private int _count;
 
     protected override Collider BuildModel()
@@ -47,7 +64,7 @@ public class EtherWarden : EtherEnemy
         _model = EnemyModel.Load("Chapter3/ether_warden", Body, K).Glow(Glow * 1.3f);
         _rig = new HumanRig(Body.GetChild(0))
         {
-            floating = true,
+            floating = true, give = 0.3f,
             stance = new Pose().Back(6f).Head(-6f).ArmL(-4f, 24f, 30f).ArmR(-4f, 24f, 30f).LegL(2f, 14f, 3f).LegR(12f, 24f, 3f),
         };
         var parts = _model.Parts("Hand_L", "Hand_R", "Halo");
@@ -112,20 +129,22 @@ public class EtherWarden : EtherEnemy
         to.y = 0f;
         float dist = to.magnitude;
         if (_state != State.Rest && dist > 1e-4f)
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), 4f * Time.deltaTime);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), 1f - Mathf.Exp(-4f * Time.deltaTime));
+        if (_state != State.Drift) _drift = Vector3.zero;
 
         switch (_state)
         {
             case State.Drift:
                 Vector3 go = NextStep() - transform.position;
                 go.y = 0f;
-                if (dist > Near * K || Crossing) transform.position = Keep(transform.position + go.normalized * Mathf.Min(Speed * K * Time.deltaTime, go.magnitude), 0.7f);
+                _drift = Vector3.MoveTowards(_drift, dist > Near * K || Crossing ? go.normalized * Speed : Vector3.zero, 2.6f * Time.deltaTime);
+                transform.position = Keep(transform.position + Vector3.ClampMagnitude(_drift * K * Time.deltaTime, go.magnitude), 0.7f);
                 if (!attack || !Reachable || Time.time < _nextAttack) break;
                 // 가까우면 내려찍고, 멀면 쏜다. 다만 같은 것만 되풀이하지 않게 세 번째마다 바꾼다
                 bool slam = dist < SlamRadius * 1.1f * K;
                 if (++_count % 3 == 0) slam = !slam;
                 Enter(slam ? State.Slam : State.Fan);
-                GameSfx.PlayAt(slam ? Sfx.BossRoar : Sfx.BossCharge, BodyCenter, volume: 0.45f, pitch: 1.35f);
+                GameSfx.PlayAt(Sfx.WardenRaise, BodyCenter, pitch: slam ? 0.85f : 1.2f);
                 break;
 
             case State.Slam:
@@ -135,7 +154,7 @@ public class EtherWarden : EtherEnemy
                 if (t < SlamWindup) break;
                 _ring.Hide();
                 Effect(BossRadialMode.Burst, transform.position, SlamRadius / 1.8f, 0.45f, flat: true);
-                GameSfx.PlayAt(Sfx.MeteorImpact, transform.position, volume: 0.9f, pitch: 0.8f);
+                GameSfx.PlayAt(Sfx.WardenSlam, transform.position);
                 if (dist < SlamRadius * K) HitPlayer(SlamDamage, BodyCenter);
                 Finish();
                 break;
@@ -164,7 +183,7 @@ public class EtherWarden : EtherEnemy
                 for (int i = -2; i <= 2; i++)
                     BossOrb.Launch(from, Quaternion.Euler(0f, 16f * i, 0f) * aim, K, Ether, Scaled(OrbDamage),
                                    0.8f * K, 8f * K, 4f, Target, transform, ShotMask());
-                GameSfx.PlayAt(Sfx.BossLaser, from, volume: 0.6f, pitch: 1.2f);
+                GameSfx.PlayAt(Sfx.WardenShot, from);
                 Finish();
                 break;
 
@@ -187,9 +206,12 @@ public class EtherWarden : EtherEnemy
         if (_state != State.Slam) _rig.tremble = 0f;
         Vector3 v = dt > 1e-5f ? transform.InverseTransformDirection(transform.position - _last) / (dt * K) : Vector3.zero;
         _last = transform.position;
+        if (_state != State.Rest) _rig.gaze = Target.position + Vector3.up * Unit * 0.6f;
         _rig.Update(dt, Vector3.ClampMagnitude(new Vector3(v.x, 0f, v.z), 4f));
-        // 떠 있다가, 내려찍는 순간 바닥을 디딘다
-        Body.localPosition = Vector3.up * (_rig.Acting == SlamDown ? 0f : 0.28f + 0.09f * Mathf.Sin(Time.time * 1.6f)) * K;
+        // 떠 있다가, 팔을 쳐들며 솟구치고, 내려찍는 순간 바닥을 디딘다
+        float up = _rig.Acting == SlamDown ? 0f : _rig.Acting == SlamUp ? 0.62f : 0.28f + 0.09f * Mathf.Sin(Time.time * 1.6f);
+        _height = Mathf.MoveTowards(_height, up, (up < 0.1f ? 7f : 0.9f) * dt);
+        Body.localPosition = Vector3.up * _height * K;
         if (_halo != null) _halo.localRotation = _haloRest * Quaternion.Euler(0f, 0f, Time.time * 25f);
     }
 }

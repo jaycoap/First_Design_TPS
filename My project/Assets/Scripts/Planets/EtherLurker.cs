@@ -16,13 +16,37 @@ public class EtherLurker : EtherEnemy
     protected override float MaxHealth => 135f;
     protected override float DeathBurst => 1.3f;
 
+    protected override float DyingTime => 0.95f;
+    protected override Sfx HitSound => Sfx.HitFlesh;
+    protected override Sfx DeathSound => Sfx.LurkerDeath;
+    protected override void Flinch(Vector3 push, float power) => _rig.Kick(push, power);
+    protected override void Revived() { _rig.Settle(); _rig.Relax(0.01f); Body.localRotation = Quaternion.identity; Body.localPosition = Vector3.zero; _falling = false; }
+
+    /// <summary>무릎이 먼저 꺾이고, 그대로 앞으로 고꾸라진다.</summary>
+    protected override void Dying(float u)
+    {
+        if (!_falling) { _falling = true; _rig.Act(Buckle, 0.3f); }
+        if (u > 0.36f && _rig.Acting == Buckle) _rig.Act(Prone, 0.34f);
+        float tip = Mathf.Clamp01((u - 0.34f) / 0.4f);
+        tip *= tip;
+        Body.localRotation = Quaternion.Euler(62f * tip, 0f, 14f * _side * tip);
+        Body.localPosition = Vector3.up * 0.12f * tip * K;
+        _rig.tremble = 0.5f * (1f - u);
+        _rig.Update(Time.deltaTime, Vector3.zero);
+    }
+
+    private bool _falling;
+    private static readonly Pose
+        Buckle = new Pose().Hips(10f).Back(22f, 14f).Head(30f, 10f).ArmL(-20f, 26f, 40f).ArmR(-46f, 18f, 70f).LegL(-70f, 118f, 10f).LegR(-52f, 112f, 14f),
+        Prone = new Pose().Hips(12f).Back(8f, 10f).Head(-10f, 34f).ArmL(-120f, 40f, 40f).ArmR(-30f, 50f, 50f).LegL(-14f, 26f, 12f).LegR(6f, 14f, 10f);
+
     private EnemyModel _model;
     private HumanRig _rig;
     private GroundRing _ring;
     private State _state;
     private float _start, _slowUntil, _seed, _side;
     private bool _struck, _left;
-    private Vector3 _last;
+    private Vector3 _last, _pace;   // _pace: 지금 걸음(m/s) — 곧바로 최고 속도가 되지 않는다
 
     private static readonly Pose
         Crawl = new Pose().Hips(48f).Back(34f).Head(-58f).ArmL(-104f, 26f, 42f).ArmR(-136f, 30f, 18f).LegL(-86f, 104f, 16f).LegR(-30f, 96f, 14f),
@@ -50,6 +74,7 @@ public class EtherLurker : EtherEnemy
             stance = new Pose().Hips(6f).Back(20f, Random.Range(-14f, 14f), Random.Range(-9f, 9f)).Head(-14f, Random.Range(-16f, 16f), Random.Range(-18f, 18f))
                 .ArmL(-Random.Range(18f, 58f), 12f, Random.Range(18f, 60f)).ArmR(-Random.Range(18f, 58f), 12f, Random.Range(18f, 60f)).LegL(-12f, 22f, 6f).LegR(-6f, 20f, 7f),
         };
+        _rig.onStep = () => GameSfx.PlayAt(Footsteps.Ground, transform.position, volume: 0.7f, pitch: Random.Range(0.8f, 0.92f));
         _rig.Act(Crawl, 0.01f, true);
         _ring = new GroundRing(transform, Unit, Glow);
         _start = Time.time;
@@ -82,7 +107,7 @@ public class EtherLurker : EtherEnemy
         _struck = false;
         switch (s)
         {
-            case State.Chase: _rig.Relax(0.3f); break;
+            case State.Chase: _rig.Relax(0.3f); _pace = Vector3.zero; break;
             case State.Windup: _left = !_left; _rig.Act(_left ? RaiseLeft : Raise, Windup * 0.55f); break;
             case State.Swing: _rig.Act(_left ? SlashLeft : Slash, Swing * 0.6f, true); break;
             case State.Rest: _rig.Act(Spent, 0.35f); break;
@@ -114,14 +139,19 @@ public class EtherLurker : EtherEnemy
                 if (attack && dist < Strike * K && Reachable && TakeAttackTurn(0.45f))
                 {
                     Enter(State.Windup);
-                    GameSfx.PlayAt(Sfx.BossCharge, transform.position, volume: 0.3f, pitch: 2.2f);
+                    GameSfx.PlayAt(Sfx.LurkerGrowl, transform.position);
                     break;
                 }
-                if (dist < 1.2f * K && !Crossing) break;
+                if (dist < 1.2f * K && !Crossing) { _pace = Vector3.zero; break; }
                 // 곧장 오지 않고 갈지자로 흔들리며 온다(문을 지날 때만 똑바로 걷는다)
                 Vector3 weave = Crossing ? Vector3.zero : Vector3.Cross(Vector3.up, go) * Mathf.Sin(Time.time * 1.7f + _seed) * 0.45f * _side;
                 if (goal != transform.position)
-                    transform.position = Keep(transform.position + ((go + weave).normalized * Speed * (slow ? 0.4f : 1f) + Apart(1.1f) * 1.6f) * K * Time.deltaTime, 0.5f);
+                {
+                    // 비틀거리는 걸음 — 한 발마다 쏠렸다 처진다
+                    float lurch = 1f + 0.16f * Mathf.Sin(Time.time * 6.3f + _seed);
+                    _pace = Vector3.MoveTowards(_pace, (go + weave).normalized * Speed * lurch * (slow ? 0.4f : 1f), 13f * Time.deltaTime);
+                    transform.position = Keep(transform.position + (_pace + Apart(1.1f) * 1.6f) * K * Time.deltaTime, 0.5f);
+                }
                 break;
 
             case State.Windup:
@@ -130,7 +160,7 @@ public class EtherLurker : EtherEnemy
                 if (t >= Windup)
                 {
                     Enter(State.Swing);
-                    GameSfx.PlayAt(Sfx.BossSwing, transform.position, volume: 0.6f, pitch: 1.4f);
+                    GameSfx.PlayAt(Sfx.LurkerSwing, transform.position);
                     Vector3 r = transform.right * (_left ? -1f : 1f);
                     PatternFx.Arc(BodyCenter, (r + Vector3.up * 0.5f).normalized, (-r * 0.8f + transform.forward * 0.6f - Vector3.up * 0.4f).normalized, 1.7f, Danger.Hot, 0.26f, 0.22f, K);
                 }
@@ -156,6 +186,7 @@ public class EtherLurker : EtherEnemy
         Vector3 v = dt > 1e-5f ? transform.InverseTransformDirection(transform.position - _last) / (dt * K) : Vector3.zero;
         _last = transform.position;
         _rig.tremble = _state == State.Windup ? 0.5f : slow ? 0.35f : 0.12f;
+        _rig.gaze = Target.position + Vector3.up * Unit * 0.7f;
         _rig.Update(dt, Vector3.ClampMagnitude(new Vector3(v.x, 0f, v.z), 6f));
         // 다리를 맞으면 절뚝인다
         Body.localRotation = Quaternion.Euler(0f, 0f, slow ? 7f * Mathf.Sin(Time.time * 9f) : 0f);
@@ -164,5 +195,5 @@ public class EtherLurker : EtherEnemy
     private Vector3 Floor() => transform.position;
 
     private void Turn(Vector3 dir, float speed)
-        => transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), speed * Time.deltaTime);
+        => transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 1f - Mathf.Exp(-speed * Time.deltaTime));
 }

@@ -17,6 +17,9 @@ public class FrozenObserver : PsychicBoss
     protected override float MaxHealth => 2100f;
     protected override Color Tint => new Color(0.45f, 0.75f, 1f);
     protected override PatternFx.Theme Fx => PatternFx.Ice;
+    public override Sfx Cry => Sfx.IceSing;
+    protected override Sfx HitSound => Sfx.HitCrystal;
+    protected override Sfx GroundSound => Sfx.IceShatter;
     protected override int PatternCount => 5;
     protected override float ShieldRadius => 1.9f;
     protected override string ModelPath => "Planets/boss_glacia";
@@ -154,7 +157,7 @@ public class FrozenObserver : PsychicBoss
         Rig.Act(Trance, 0.6f);
         _puzzle = SequencePuzzle.Spawn(PlanetLevel.Current, Target, _shields == 1 ? 3 : 4,
             Room.At(0.38f, 0.2f), Room.At(0.2f, 0.37f), Room.At(0.62f, 0.8f), Room.At(0.8f, 0.63f));
-        GameSfx.PlayAt(Sfx.BossRoar, BodyCenter, volume: 0.6f, pitch: 1.6f);
+        GameSfx.PlayAt(Sfx.IceSing, BodyCenter);
     }
 
     /// <summary>장막을 걷는 퍼즐(점검용).</summary>
@@ -207,7 +210,7 @@ public class FrozenObserver : PsychicBoss
     {
         float warn = Enraged ? 1.9f : 2.4f, time = Enraged ? 3f : 2.4f;
         _gazing = true;
-        GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.9f, pitch: 0.55f);
+        GameSfx.PlayAt(Sfx.IceCharge, BodyCenter);
         Rig.Act(Behold, 0.8f);
         for (float t = 0f; t < warn; t += Time.deltaTime)
         {
@@ -216,7 +219,7 @@ public class FrozenObserver : PsychicBoss
             Rig.tremble = 0.3f * t / warn;
             yield return null;
         }
-        GameSfx.PlayAt(Sfx.BossLaser, BodyCenter, volume: 0.9f, pitch: 0.7f);
+        GameSfx.PlayAt(Sfx.IceBeam, BodyCenter);
         Shake(0.5f);
         PatternFx.Hoop(transform.position, 2f, Tint, 0.4f, 1f, K);
         PatternFx.Sparks(ThirdEye, Vector3.up, 180f, 50, 9f, Fx, K);
@@ -291,7 +294,7 @@ public class FrozenObserver : PsychicBoss
     {
         Echo(0.4f);
         PatternFx.Sparks(BodyCenter, Vector3.up, 120f, 18, 5f, Fx, K);
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter, volume: 0.6f, pitch: 1.4f);
+        GameSfx.PlayAt(Sfx.IceBlink, BodyCenter);
         Hidden = true;
         yield return Wait(0.3f);
         Vector3 at = Room.ClampedInside(PlayerFlat + Quaternion.Euler(0f, Random.Range(-60f, 60f), 0f) * ToPlayer * 7f * K, 1.4f * K);
@@ -309,7 +312,7 @@ public class FrozenObserver : PsychicBoss
     {
         int rounds = Enraged ? 2 : 1;
         Rig.Act(Conduct, 0.4f);
-        GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.7f, pitch: 1.4f);
+        GameSfx.PlayAt(Sfx.IceCharge, BodyCenter, volume: 0.7f, pitch: 1.5f);
         yield return Wait(0.5f);
         for (int r = 0; r < rounds; r++)
         {
@@ -358,7 +361,7 @@ public class FrozenObserver : PsychicBoss
         Bullets.Ring(aim, Enraged ? 10 : 8, Random.value * 360f, 5f, Scaled(9f), Tint);
         PatternFx.Debris(aim, Fx, K, 8, 5f);
         PatternFx.Hoop(aim, 1f, Tint, 0.25f, 0.5f, K);
-        GameSfx.PlayAt(Sfx.Impact, aim, volume: 0.6f, pitch: 1.3f);
+        GameSfx.PlayAt(Sfx.IceShatter, aim);
         _loose[i] = false;
     }
 
@@ -366,7 +369,7 @@ public class FrozenObserver : PsychicBoss
 
     private IEnumerator Footprints(float time, float gap)
     {
-        GameSfx.PlayAt(Sfx.BossTeleport, BodyCenter, volume: 0.7f, pitch: 0.6f);
+        GameSfx.PlayAt(Sfx.Frost, BodyCenter);
         if (!Shielded) Rig.Act(Conduct, 0.5f);
         for (float t = 0f; t < time; t += gap)
         {

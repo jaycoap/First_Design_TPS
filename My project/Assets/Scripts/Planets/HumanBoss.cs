@@ -24,6 +24,29 @@ public abstract class HumanBoss : MinionBoss
     protected abstract void SetUpRig(HumanRig rig);
     /// <summary>기절한 자세. 기본은 한쪽 무릎을 꿇고 고개를 떨군다.</summary>
     protected virtual Pose Down => Kneel;
+    protected override float DyingTime => 1.25f;
+    /// <summary>쓰러진 끝 자세.</summary>
+    private static readonly Pose Collapse = new Pose().Hips(30f).Back(52f, 10f).Head(40f).ArmL(-60f, 10f, 20f).ArmR(-34f, 20f, 26f).LegL(-88f, 128f, 12f).LegR(-60f, 126f, 14f);
+    private bool _fell;
+
+    protected override void Flinch(Vector3 push, float power) => Rig.Kick(push, power);
+
+    protected override void Revived()
+    {
+        Rig.Settle();
+        Rig.Relax(0.01f);
+        _fell = false;
+    }
+
+    protected override void Dying(float u)
+    {
+        if (!_fell) { _fell = true; Rig.Act(Kneel, 0.45f); }
+        if (u > 0.5f && Rig.Acting == Kneel) Rig.Act(Collapse, 0.5f);
+        Rig.tremble = Mathf.Clamp01(u * 1.4f);
+        _hoverNow = Mathf.MoveTowards(_hoverNow, 0f, 3f * Time.deltaTime);
+        Rig.Update(Time.deltaTime, Vector3.zero);
+        Place();
+    }
 
     protected static readonly Pose Kneel = new Pose().Hips(14f).Back(26f, 8f).Head(26f).ArmL(-38f, 6f, 24f).ArmR(-8f, 18f, 16f).LegL(-94f, 92f, 8f).LegR(-4f, 88f, 6f);
 
@@ -48,6 +71,7 @@ public abstract class HumanBoss : MinionBoss
         Model = EnemyModel.Load(ModelPath, Body, K);
         Rig = new HumanRig(Body.childCount > 0 ? Body.GetChild(0) : Body);
         if (!Rig.Ready) Debug.LogError($"[Boss] {ModelPath}에 사람 뼈대가 없습니다.");
+        Rig.give = 0.3f;   // 덩치가 커서 조금만 밀린다
         SetUpRig(Rig);
         var hands = Model.Parts("Hand_L", "Hand_R");
         BodyPart.Human(this, Rig, hands[0], hands[1], Build);
@@ -73,9 +97,11 @@ public abstract class HumanBoss : MinionBoss
         }
         if (!Staggered && !Locked) Face(PlayerFlat, TurnRate * dt);
         if (!Staggered && !Busy && !Waiting) Roam();
+        else _pace = Vector3.zero;
 
         Vector3 v = dt > 1e-5f ? transform.InverseTransformDirection(transform.position - _lastPos) / (dt * K) : Vector3.zero;
         _lastPos = transform.position;
+        if (!Staggered) Rig.gaze = Target.position + Vector3.up * Unit * 0.7f;
         Rig.Update(dt, Vector3.ClampMagnitude(new Vector3(v.x, 0f, v.z), 14f));
         float hover = Staggered ? 0f : Hover + (Hover > 0f ? 0.1f * Mathf.Sin(Time.time * 1.3f) : 0f);
         _hoverNow = Mathf.MoveTowards(_hoverNow, hover, 2.4f * dt);
@@ -116,8 +142,11 @@ public abstract class HumanBoss : MinionBoss
         want.y = 0f;
         float gap = Mathf.Clamp01(want.magnitude / (1.2f * K));
         Vector3 dir = want.normalized * gap + Vector3.Cross(Vector3.up, to) * _strafe * (1f - gap) * 0.8f;
-        Step(dir * WalkSpeed * (Enraged ? 1.2f : 1f) * Time.deltaTime);
+        _pace = Vector3.MoveTowards(_pace, dir * WalkSpeed * (Enraged ? 1.2f : 1f), 5f * Time.deltaTime);
+        Step(_pace * Time.deltaTime);
     }
+
+    private Vector3 _pace;   // 걸음의 관성 — 방향을 바꿀 때 미끄러지지 않고 추스른다
 
     protected void Step(Vector3 meters)
         => transform.position = Room.ClampedInside(transform.position + meters * K, (Radius + 0.4f) * K);

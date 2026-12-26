@@ -45,7 +45,7 @@ public class BossProp : MonoBehaviour, IDamageable
     public void Consume()
     {
         _readyAt = Time.time + Refill;
-        GameSfx.PlayAt(Sfx.MeteorImpact, transform.position, volume: 0.9f, pitch: 0.9f);
+        GameSfx.PlayAt(Sfx.Explosion, transform.position);
     }
 
     private void Update()

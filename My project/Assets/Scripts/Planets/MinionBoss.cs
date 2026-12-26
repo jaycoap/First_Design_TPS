@@ -38,6 +38,11 @@ public abstract class MinionBoss : EtherEnemy
     /// <summary>막는 중 — 피해가 통하지 않는다.</summary>
     public bool Shielded { get; protected set; }
     protected override float DeathBurst => 4f;
+    protected override Sfx DeathSound => Sfx.BossDeath;
+    /// <summary>등장할 때의 울음.</summary>
+    public abstract Sfx Cry { get; }
+    /// <summary>내려찍은 자리에서 튀는 것의 소리.</summary>
+    protected abstract Sfx GroundSound { get; }
 
     /// <summary>방 한가운데에 서서 기다리는 중 — 등장 연출과 전투가 시작된 뒤 잠깐 동안이다.</summary>
     protected bool Waiting => Time.time < _wakeAt;
@@ -136,7 +141,7 @@ public abstract class MinionBoss : EtherEnemy
         _staggerScale = scale;
         _restUntil = _staggerUntil + 0.6f;
         Burst(3f);
-        GameSfx.PlayAt(Sfx.BossDeath, BodyCenter, volume: 0.7f, pitch: 1.35f);
+        GameSfx.PlayAt(Sfx.BossStagger, BodyCenter);
         Shake(0.6f);
     }
 
@@ -251,7 +256,8 @@ public abstract class MinionBoss : EtherEnemy
             flatOnGround = true, groundOffset = 0.05f * K,
         }, at);
         PatternFx.Slam(at, radius, Fx, K);
-        GameSfx.PlayAt(Sfx.MeteorImpact, at, volume: 0.5f, pitch: 1.1f);
+        GameSfx.PlayAt(Sfx.BlastGround, at);
+        GameSfx.PlayAt(GroundSound, at, volume: 0.45f, pitch: Random.Range(1f, 1.15f));
     }
 
     /// <summary>퍼져 나가는 충격파 하나. 뛰어넘거나 굴러서 통과한다.</summary>

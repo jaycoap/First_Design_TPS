@@ -29,7 +29,7 @@ public abstract class Puzzle : MonoBehaviour
         if (Solved) return;
         Solved = true;
         Progress01 = 1f;
-        GameSfx.Play(Sfx.TimeSupport, volume: 0.8f, pitch: 1.2f);
+        GameSfx.Play(Sfx.PuzzleSolved);
     }
 
     /// <summary>플레이어와 spot이 같은 방에 있는가 — 안내가 벽 너머로 비치지 않게.</summary>
@@ -192,7 +192,7 @@ public class SequencePuzzle : Puzzle
             _lit = i;
             number++;
             if (SameRoom(transform.GetChild(i).position)) Coach.Pop(transform.GetChild(i).position + Vector3.up * 2.3f * K, number.ToString(), number.ToString(), Color.white, 44, 1.1f);
-            GameSfx.PlayAt(Sfx.Impact, transform.GetChild(i).position, volume: 0.9f, pitch: 0.7f + 0.2f * i);
+            GameSfx.PlayAt(Sfx.PuzzleTone, transform.GetChild(i).position, pitch: 0.8f + 0.15f * i);
             yield return new WaitForSeconds(0.6f);
             _lit = -1;
             yield return new WaitForSeconds(0.2f);
@@ -211,14 +211,14 @@ public class SequencePuzzle : Puzzle
             _next++;
             Progress01 = (float)_next / _order.Length;
             Coach.Pop(transform.GetChild(i).position + Vector3.up * 2.3f * K, _next.ToString(), _next.ToString(), new Color(0.6f, 1f, 0.7f), 44, 1.1f);
-            GameSfx.PlayAt(Sfx.CritImpact, transform.GetChild(i).position, pitch: 0.8f + 0.15f * _next);
+            GameSfx.PlayAt(Sfx.PuzzleGood, transform.GetChild(i).position, pitch: 0.8f + 0.15f * _next);
             if (_next == _order.Length) Solve();
             return;
         }
         _next = 0;
         Progress01 = 0f;
         _wrongUntil = Time.time + 0.8f;
-        GameSfx.Play(Sfx.BossTeleport, volume: 0.5f, pitch: 0.6f);
+        GameSfx.Play(Sfx.PuzzleWrong);
         OnWrong?.Invoke();
         StartCoroutine(Show());
     }
@@ -308,7 +308,7 @@ public class PrismPuzzle : Puzzle
         q.turned = Time.time;
         q.facing = (q.facing + 1) % 8;
         _turns++;
-        GameSfx.PlayAt(Sfx.Reload, q.t.position, volume: 0.6f, pitch: 1.4f);
+        GameSfx.PlayAt(Sfx.PrismTurn, q.t.position);
     }
 
     /// <summary>아직 답과 다른 첫 프리즘(점검용). 모두 맞으면 null.</summary>
@@ -503,7 +503,7 @@ public class CellPuzzle : Puzzle
         Progress01 = 0.5f;
         _cell.gameObject.SetActive(false);
         PatternFx.Hoop(_cell.position, 0.9f, Accent, 0.12f, 0.45f, K);
-        GameSfx.Play(Sfx.Reload, pitch: 0.7f);
+        GameSfx.Play(Sfx.PickUp);
     }
 
     private void Insert(Transform socket)
@@ -511,6 +511,7 @@ public class CellPuzzle : Puzzle
         _carried = false;
         _cell.gameObject.SetActive(true);
         _cell.SetPositionAndRotation(socket.position + Vector3.up * 1.1f * K, socket.rotation);
+        GameSfx.PlayAt(Sfx.Socket, socket.position);
         Solve();
     }
 
@@ -573,7 +574,7 @@ public class SwitchPuzzle : Puzzle
     {
         if (_started < 0f) _started = Time.time;
         _on[i] = true;
-        GameSfx.PlayAt(Sfx.Reload, transform.GetChild(i).position, pitch: 0.9f);
+        GameSfx.PlayAt(Sfx.Switch, transform.GetChild(i).position);
         int n = 0;
         foreach (bool b in _on) if (b) n++;
         Progress01 = (float)n / _on.Length;
@@ -587,7 +588,7 @@ public class SwitchPuzzle : Puzzle
             _started = -1f;
             Array.Clear(_on, 0, _on.Length);
             Progress01 = 0f;
-            GameSfx.Play(Sfx.BossTeleport, volume: 0.5f, pitch: 0.6f);
+            GameSfx.Play(Sfx.PuzzleWrong);
         }
         for (int i = 0; i < _on.Length; i++)
             Kit.Tint(_glow[i], _on[i] || Solved ? Accent : new Color(1f, 0.2f, 0.1f), _on[i] || Solved ? 3f : 1.2f + 0.6f * Mathf.Sin(Time.time * 5f));
@@ -647,7 +648,7 @@ public class HazardGate : MonoBehaviour
         bool on = !Off && (t < _on || _off <= 0f), warn = !Off && !on && t > cycle - Warn;
         if (_sweep > 0f)
             transform.position = _home + transform.forward * (Mathf.PingPong(Time.time * 0.32f + _phase, 1f) * 2f - 1f) * _sweep * _k;
-        if (on && !_wasOn) GameSfx.PlayAt(Sfx.BossLaser, transform.position, volume: 0.18f, pitch: 1.7f);
+        if (on && !_wasOn) GameSfx.PlayAt(Sfx.LaserHazard, transform.position);
         _wasOn = on;
 
         for (int i = 0; i < Beams; i++)

@@ -61,6 +61,51 @@ public class BossRig : MonoBehaviour
     private Transform _head, _headTop;
     private bool _ready;
 
+    // ---------- 무게와 반응 ----------
+
+    private Transform _neck;
+    private Spring3 _tilt, _jolt;
+    private Vector3 _lastPos, _vel;
+    private float _lastYaw, _turn, _size = 1f;
+
+    /// <summary>맞아서 상체가 밀린다. push는 월드 방향, power는 0~1.</summary>
+    public void Kick(Vector3 push, float power)
+    {
+        Vector3 p = transform.InverseTransformDirection(push);
+        p.y = 0f;
+        p.Normalize();
+        _jolt.Kick(new Vector3(p.z, Random.Range(-0.6f, 0.6f), -p.x) * 150f * power);
+    }
+
+    /// <summary>출발·정지·회전에 몸이 쏠리고, 숨을 쉬고, 맞으면 움찔한다. 클립 위에 얹는 몫이라 작게만 건다.</summary>
+    private void Body(float dt)
+    {
+        if (dt < 1e-5f || _anim == null || !_anim.enabled) return;
+        Vector3 v = transform.InverseTransformDirection(transform.position - _lastPos) / (dt * _size);
+        _lastPos = transform.position;
+        v.y = 0f;
+        if (v.magnitude > 25f) v = Vector3.zero;   // 순간이동
+        Vector3 acc = Vector3.ClampMagnitude((v - _vel) / dt, 50f);
+        _vel = v;
+        float yaw = transform.eulerAngles.y;
+        _turn = Mathf.Lerp(_turn, Mathf.Clamp(Mathf.DeltaAngle(_lastYaw, yaw) / dt, -300f, 300f), 1f - Mathf.Exp(-6f * dt));
+        _lastYaw = yaw;
+        Vector3 t = _tilt.Step(dt, 1.4f, 0.75f, new Vector3(Mathf.Clamp(acc.z * 0.32f, -9f, 12f), 0f,
+                                                             Mathf.Clamp(-acc.x * 0.26f - _turn * 0.02f, -9f, 9f)));
+        Vector3 j = Vector3.ClampMagnitude(_jolt.Step(dt, 2.8f, 0.45f), 18f);
+        float breath = Mathf.Sin(Time.time * 1.5f), sway = Mathf.PerlinNoise(Time.time * 0.3f, 3f) - 0.5f;
+        Turn(_spineBone, t * 0.6f + j * 0.4f + new Vector3(0f, _turn * 0.02f, sway * 3f));
+        Turn(_chest, t * 0.4f + j * 0.6f + new Vector3(-1.6f * breath, _turn * 0.03f, 0f));
+        Turn(_neck != null ? _neck : _head, -t * 0.6f - j * 0.5f + new Vector3(1.2f * breath, _turn * 0.05f, 0f));
+    }
+
+    private Transform _spineBone;
+
+    private void Turn(Transform bone, Vector3 euler)
+    {
+        if (bone != null) bone.rotation = transform.rotation * Quaternion.Euler(euler) * Quaternion.Inverse(transform.rotation) * bone.rotation;
+    }
+
     /// <summary>머리 본(휴머노이드가 아니면 null). 눈빛 이펙트를 매다는 자리.</summary>
     public Transform Head => _head;
 
@@ -104,6 +149,7 @@ public class BossRig : MonoBehaviour
             return;
         }
 
+        _anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;   // 화면 밖에서 자세가 새로 쓰이지 않으면 덧댄 몫이 쌓인다
         CacheArm(Arm.Left, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand,
                  HumanBodyBones.LeftThumbProximal);
         CacheArm(Arm.Right, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand,
@@ -115,6 +161,12 @@ public class BossRig : MonoBehaviour
 
         _head = _anim.GetBoneTransform(HumanBodyBones.Head);
         _headTop = FindHeadTop(_head);
+        _neck = _anim.GetBoneTransform(HumanBodyBones.Neck);
+        _spineBone = _anim.GetBoneTransform(HumanBodyBones.Spine);
+        if (_spineBone == _chest) _spineBone = null;
+        _lastPos = transform.position;
+        _lastYaw = transform.eulerAngles.y;
+        if (_head != null) _size = Mathf.Max(1e-3f, (_head.position.y - transform.position.y) / 1.65f);
 
         _ready =_hand[0] != null || _hand[1] != null;
     }
@@ -164,6 +216,7 @@ public class BossRig : MonoBehaviour
         if (!_ready) { ClearRequests(); return; }
 
         float dt = Time.deltaTime;
+        Body(dt);
 
         // 요청값을 그대로 쓰지 않고 한 단계 보간해서 적용한다.
         // 요청은 매 프레임 초기화되므로, 패턴이 끝나 요청이 끊기면 가중치가 0으로
@@ -187,8 +240,9 @@ public class BossRig : MonoBehaviour
 
             ref ArmPose p = ref _smooth[a];
             if (p.dir.sqrMagnitude < 1e-6f) continue;
-            if (p.aim > 0.001f) ApplyArmAim(a, p.dir.normalized, p.aim);
-            if (p.point > 0.001f) ApplyPointIndex(a, p.dir.normalized, p.point);
+            // 들어 올리고 내리는 처음과 끝을 부드럽게
+            if (p.aim > 0.001f) ApplyArmAim(a, p.dir.normalized, Mathf.SmoothStep(0f, 1f, p.aim));
+            if (p.point > 0.001f) ApplyPointIndex(a, p.dir.normalized, Mathf.SmoothStep(0f, 1f, p.point));
             if (p.curlWeight > 0.001f) ApplyCurl(a, p.curl * p.curlWeight);
         }
 

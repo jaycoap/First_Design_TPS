@@ -1,3 +1,4 @@
+using BossFX;
 using UnityEngine;
 
 /// <summary>
@@ -16,7 +17,27 @@ public class EtherDrone : EtherEnemy
 
     protected override float MaxHealth => 120f;
     protected override float DeathBurst => 1.5f;
-    protected override Vector3 BodyCenter => transform.position;
+    protected override Vector3 BodyCenter => transform.position + (Body != null ? Body.localPosition : Vector3.zero);
+    protected override float DyingTime => 0.62f;   // DroneDeath 소리에서 바닥에 부딪히는 때와 같다
+    protected override Sfx HitSound => Sfx.HitMetal;
+    protected override Sfx DeathSound => Sfx.DroneDeath;
+    protected override void Flinch(Vector3 push, float power) => _wobble.Kick(new Vector3(push.z, Random.Range(-0.6f, 0.6f), -push.x) * 700f * power);
+    protected override void Revived() { _wobble.Reset(); _vel = Vector3.zero; Body.localRotation = Quaternion.identity; _drop = 0f; }
+
+    private Vector3 _vel;         // 떠다니는 속도(m/s) — 서서히 붙고 서서히 준다
+    private Spring3 _wobble, _bank, _recoil;
+    private float _drop, _floor;
+
+    /// <summary>추진기가 꺼져 빙글빙글 돌며 떨어진다.</summary>
+    protected override void Dying(float u)
+    {
+        if (_drop <= 0f) _floor = Physics.Raycast(transform.position, Vector3.down, out RaycastHit h, 6f * K, ShotMask(), QueryTriggerInteraction.Ignore) ? h.distance - 0.25f * K : 1.6f * K;
+        _drop = Mathf.Max(1e-4f, u);
+        _vel = Vector3.MoveTowards(_vel, Vector3.zero, 2f * Time.deltaTime);
+        Body.localPosition = transform.InverseTransformVector(Vector3.down * Mathf.Max(0f, _floor) * u * u + _vel * K * u * DyingTime * 0.5f);
+        Body.localRotation *= Quaternion.Euler(new Vector3(190f, 420f, 260f * _side) * (0.3f + u) * Time.deltaTime);
+        if (Random.value < 14f * Time.deltaTime) Effect(BossRadialMode.Burst, BodyCenter, 0.22f, 0.12f, flat: false);
+    }
 
     private Vector3 _goal;
     private float _nextGoal, _nextShot, _chargeStart = -1f, _seed;
@@ -74,22 +95,32 @@ public class EtherDrone : EtherEnemy
             Vector3 axis = Vector3.Cross(Vector3.forward, new Vector3(o.x, o.y, 0f)).normalized;
             _claws[i].localRotation = Quaternion.AngleAxis(32f * _open + 3f * Mathf.Sin(Time.time * 3f + _seed + i), axis) * _clawRest[i];
         }
-        Body.localPosition = new Vector3(0f, Mathf.Sin(Time.time * 2f + _seed) * Unit * 0.05f, 0f);
+        // 나아가는 쪽으로 기울고, 맞으면 휘청이고, 쏘면 뒤로 밀린다
+        float dt = Time.deltaTime;
+        Vector3 v = transform.InverseTransformDirection(_vel);
+        _bank.Step(dt, 1.6f, 0.6f, new Vector3(Mathf.Clamp(v.z * 9f, -22f, 22f), 0f, Mathf.Clamp(-v.x * 10f, -26f, 26f)));
+        _wobble.Step(dt, 2.6f, 0.28f);
+        _recoil.Step(dt, 3f, 0.55f);
+        float still = _chargeStart >= 0f ? 0.25f : 1f;   // 겨눌 때는 숨을 죽인다
+        Body.localRotation = Quaternion.Euler(_bank.x + Vector3.ClampMagnitude(_wobble.x, 40f)
+            + new Vector3(Mathf.PerlinNoise(Time.time * 0.6f, _seed) - 0.5f, 0f, Mathf.PerlinNoise(_seed, Time.time * 0.6f) - 0.5f) * 14f * still);
+        Body.localPosition = _recoil.x * K + new Vector3((Mathf.PerlinNoise(Time.time * 0.5f, _seed + 9f) - 0.5f) * 0.16f, Mathf.Sin(Time.time * 2f + _seed) * 0.09f, 0f) * K * still;
 
         Vector3 eye = Target.position + Vector3.up * Unit * 0.6f;
         Vector3 look = eye - transform.position;
         if (look.sqrMagnitude > 1e-8f)
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(look), 6f * Time.deltaTime);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(look), 1f - Mathf.Exp(-6f * dt));
 
         bool charging = _chargeStart >= 0f;
         if (!charging) Drift();
+        else _vel = Vector3.MoveTowards(_vel, Vector3.zero, 8f * dt);
         if (!attack) { _nextShot = Mathf.Max(_nextShot, Time.time + 1f); return; }
 
         if (charging) UpdateCharge(eye);
         else if (Time.time >= _nextShot && CanSee(transform.position, eye) && TakeAttackTurn(ShotGap))
         {
             _chargeStart = Time.time;
-            GameSfx.PlayAt(Sfx.BossCharge, transform.position, volume: 0.35f, pitch: 1.6f);
+            GameSfx.PlayAt(Sfx.DroneCharge, transform.position);
         }
     }
 
@@ -111,9 +142,11 @@ public class EtherDrone : EtherEnemy
 
         Vector3 from = _orb.transform.position;
         _orb.Burst();
+        _recoil.Kick(new Vector3(0f, 0.6f, -5.5f));
+        _wobble.Kick(new Vector3(-260f, 0f, 0f));
         CancelAttack();
         _nextShot = Time.time + Random.Range(2.6f, 4.2f);
-        GameSfx.PlayAt(Sfx.BossLaser, from, volume: 0.5f, pitch: 1.6f);
+        GameSfx.PlayAt(Sfx.DroneShot, from);
 
         BossOrb.Launch(from, eye - from, K, Ether, Scaled(ShotDamage), 0.8f * K, 7.5f * K, 4f, Target, transform, ShotMask());
     }
@@ -150,7 +183,10 @@ public class EtherDrone : EtherEnemy
         }
 
         Vector3 to = _goal - transform.position;
-        float step = Mathf.Min(to.magnitude, 2.6f * K * Time.deltaTime);
+        // 가까워지면 미리 늦춘다
+        _vel = Vector3.MoveTowards(_vel, Vector3.ClampMagnitude(to / K * 2.2f, 3f), 6.5f * Time.deltaTime);
+        to = _vel;
+        float step = _vel.magnitude * K * Time.deltaTime;
         if (step < 1e-5f) return;
         // 문을 지나는 동안에는 소품에 걸리지 않고 곧장 간다(벽은 Keep이 막는다)
         if (!Crossing && Physics.SphereCast(transform.position, Unit * 0.3f, to.normalized, out RaycastHit h, step + Unit * 0.1f,
@@ -158,6 +194,7 @@ public class EtherDrone : EtherEnemy
         {
             _side = -_side;
             _nextGoal = 0f;
+            _vel *= -0.3f;
             return;
         }
         transform.position = Arena is LevelRoom ? Keep(transform.position + to.normalized * step, 0.5f) : transform.position + to.normalized * step;

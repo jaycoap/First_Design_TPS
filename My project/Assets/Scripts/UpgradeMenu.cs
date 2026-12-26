@@ -56,7 +56,7 @@ public class UpgradeMenu : MonoBehaviour
         Upgrades.Take(u);
         SaveGame.SaveProgress();
         FindFirstObjectByType<PlayerStats>()?.RefillAll();
-        GameSfx.Play(Sfx.TimeSupport);
+        GameSfx.Play(Sfx.UpgradePick);
     }
 
     private void Build(int left)

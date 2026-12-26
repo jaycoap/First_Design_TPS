@@ -42,7 +42,7 @@ public class TimeShardVolley : MonoBehaviour
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         if (_impact == null || _impact.Root == null) _impact = GunFx.BuildImpact(k * 1.4f, Tint);
-        GameSfx.Play(Sfx.GhostFire, volume: 0.8f, pitch: 1.6f);
+        GameSfx.Play(Sfx.ShardVolley);
     }
 
     private void Update()
@@ -55,7 +55,7 @@ public class TimeShardVolley : MonoBehaviour
         if (_victim != null && _victim.enabled)
         {
             _victim.GetComponentInParent<IDamageable>()?.TakeDamage(Upgrades.ShardDamage, _to, (_from - _to).normalized);
-            GameSfx.PlayAt(Sfx.CritImpact, _to, volume: 0.35f, pitch: 1.5f);
+            GameSfx.PlayAt(Sfx.ShardHit, _to);
         }
         if (_impact != null && _impact.Root != null) _impact.Spawn(_to, (_from - _to).normalized);
         enabled = false;

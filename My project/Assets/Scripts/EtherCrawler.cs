@@ -16,6 +16,24 @@ public class EtherCrawler : EtherEnemy
 
     protected override float MaxHealth => 105f;
     protected override float DeathBurst => 1.3f;
+    protected override float DyingTime => 0.55f;
+    protected override void Flinch(Vector3 push, float power) => _wobble.Kick(new Vector3(push.z * 200f, Random.Range(-120f, 120f), -push.x * 340f) * power);
+    protected override void Revived() { _wobble.Reset(); _squash.Reset(); _pace = Vector3.zero; _curl = 0f; Body.localRotation = Quaternion.identity; }
+
+    private Vector3 _pace, _last;
+    private float _yaw, _curl, _stride, _turn;
+    private Spring3 _wobble, _squash, _tilt;   // _squash.x: 웅크림(m)
+
+    /// <summary>옆으로 뒤집히며 다리를 오그린다.</summary>
+    protected override void Dying(float u)
+    {
+        float r = Mathf.SmoothStep(0f, 1f, u * 1.5f);
+        transform.position = new Vector3(transform.position.x, Mathf.MoveTowards(transform.position.y, _groundY, 5f * K * Time.deltaTime), transform.position.z);
+        _curl = r;
+        Pose(0f, 0f, 1f - u);
+        Body.localRotation = Quaternion.Euler(0f, 0f, 158f * _side * r);
+        Body.localPosition = Vector3.up * (Mathf.Sin(Mathf.Clamp01(u * 1.5f) * Mathf.PI) * 0.5f + 0.75f * r) * K;
+    }
 
     private EnemyModel _model;
     private Transform[] _legs, _shins;
@@ -44,6 +62,8 @@ public class EtherCrawler : EtherEnemy
         if (_jaw != null) _jawRest = _jaw.localRotation;
         if (_tail != null) _tailRest = _tail.localRotation;
         _ring = new GroundRing(transform, Unit, Glow);
+        _last = transform.position;
+        _yaw = transform.eulerAngles.y;
 
         BodyPart.Attach(this, "Body", p[0], null, 0.30f, BodyPart.Torso, new Vector3(0f, 0.10f, 0.12f));
         BodyPart.Attach(this, "Rear", p[0], null, 0.27f, BodyPart.Torso, new Vector3(0f, 0.12f, -0.34f));
@@ -81,7 +101,8 @@ public class EtherCrawler : EtherEnemy
     protected override void Tick(bool attack)
     {
         float t = Time.time - _stateStart;
-        float crouch = 0f, stride = 0f;
+        float crouch = 0f;
+        if (_state != State.Chase) _pace = Vector3.zero;
         switch (_state)
         {
             case State.Chase:
@@ -99,9 +120,9 @@ public class EtherCrawler : EtherEnemy
                     _landing = Keep(_landing, 0.9f);
                     _landing.y = _groundY;
                     Enter(State.Windup);
-                    GameSfx.PlayAt(Sfx.BossCharge, transform.position, volume: 0.35f, pitch: 1.9f);
+                    GameSfx.PlayAt(Sfx.CrawlerHiss, transform.position);
                 }
-                else if (Walk(dist, goal)) stride = 1f;
+                else Walk(dist, goal);
                 break;
 
             case State.Windup:
@@ -112,7 +133,7 @@ public class EtherCrawler : EtherEnemy
                 {
                     _from = transform.position;
                     Enter(State.Leap);
-                    GameSfx.PlayAt(Sfx.BossTeleport, transform.position, volume: 0.4f, pitch: 1.8f);
+                    GameSfx.PlayAt(Sfx.CrawlerLeap, transform.position);
                 }
                 break;
 
@@ -122,8 +143,9 @@ public class EtherCrawler : EtherEnemy
                 if (p < 1f) break;
                 _ring.Hide();
                 Effect(BossRadialMode.Ring, _strike, HitRadius / 1.8f, 0.3f, flat: true);
-                GameSfx.PlayAt(Sfx.MeteorImpact, _landing, volume: 0.45f, pitch: 1.5f);
+                GameSfx.PlayAt(Sfx.CrawlerLand, _landing);
                 if (FlatDistance(_strike) < HitRadius * K) HitPlayer(Damage, transform.position);
+                _squash.Kick(new Vector3(0f, 4.6f, 0f));   // 제 무게에 눌려 주저앉았다 일어난다
                 Enter(State.Rest);
                 break;
 
@@ -132,7 +154,38 @@ public class EtherCrawler : EtherEnemy
                 if (t >= Rest) Enter(State.Chase);
                 break;
         }
-        Pose(crouch, stride, _state == State.Leap ? 1f : _state == State.Windup ? crouch * 0.7f : 0f);
+        Move();
+        Pose(crouch, _stride, _state == State.Leap ? 1f : _state == State.Windup ? crouch * 0.7f : 0f);
+        // 뛰어오를 때는 머리를 들고, 내려앉을 때는 앞발부터 떨어진다
+        float pitch = _state == State.Leap ? Mathf.Lerp(-34f, 26f, t / Leap) : _state == State.Windup ? 9f * crouch : 0f;
+        _pitch = Mathf.Lerp(_pitch, pitch, 1f - Mathf.Exp(-22f * Time.deltaTime));
+        Body.localRotation = Quaternion.Euler(_tilt.x + Vector3.ClampMagnitude(_wobble.x, 26f) + new Vector3(_pitch, 0f, 0f));
+        // 덮치기 직전에는 뒤로 물러앉아 힘을 모으고 부르르 떤다
+        if (_state == State.Windup) Body.localPosition += new Vector3(Mathf.Sin(Time.time * 70f) * 0.012f * crouch, 0f, -0.28f * crouch) * K;
+    }
+
+    private float _pitch;
+
+    /// <summary>실제로 움직인 만큼 발을 옮긴다. 제자리에서 돌 때도 다리를 옮겨 디딘다.</summary>
+    private void Move()
+    {
+        float dt = Time.deltaTime;
+        if (dt < 1e-5f) return;
+        Vector3 v = transform.InverseTransformDirection(transform.position - _last) / (dt * K);
+        _last = transform.position;
+        if (_state == State.Leap) v = Vector3.zero;
+        float spun = Mathf.Clamp(Mathf.DeltaAngle(_yaw, transform.eulerAngles.y) / dt, -300f, 300f);
+        _yaw = transform.eulerAngles.y;
+        _turn = Mathf.Lerp(_turn, spun, 1f - Mathf.Exp(-8f * dt));
+        v.y = 0f;
+        float pace = Mathf.Min(6f, v.magnitude) + Mathf.Abs(_turn) * 0.011f;
+        _stride = Mathf.MoveTowards(_stride, Mathf.Clamp01(pace / 1.6f), 7f * dt);
+        float before = _walk;
+        _walk += pace * 4.4f * dt * (v.z < -0.3f ? -1f : 1f);
+        if (_stride > 0.4f && Mathf.FloorToInt(before / Mathf.PI) != Mathf.FloorToInt(_walk / Mathf.PI)) GameSfx.PlayAt(Sfx.Skitter, transform.position, pitch: Random.Range(0.9f, 1.15f));
+        _tilt.Step(dt, 1.8f, 0.6f, new Vector3(Mathf.Clamp(v.z * 1.6f, -8f, 8f), 0f, Mathf.Clamp(-v.x * 2.2f - _turn * 0.03f, -11f, 11f)));
+        _wobble.Step(dt, 3.4f, 0.35f);
+        _squash.Step(dt, 2.4f, 0.4f);
     }
 
     private void Face(Vector3 at, float speed)
@@ -140,42 +193,43 @@ public class EtherCrawler : EtherEnemy
         Vector3 d = at - transform.position;
         d.y = 0f;
         if (d.sqrMagnitude > 1e-6f)
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), speed * Time.deltaTime);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(d), 1f - Mathf.Exp(-speed * Time.deltaTime));
     }
 
     /// <summary>
     /// 플레이어에게 다가가고, 충분히 가까우면 그 거리를 지킨다. 동료와는 늘 간격을 벌리고, 막히면 옆으로 돌아간다.
-    /// 움직였으면 true.
     /// </summary>
-    private bool Walk(float dist, Vector3 goal)
+    private void Walk(float dist, Vector3 goal)
     {
         Vector3 dir = goal - transform.position;
         dir.y = 0f;
-        if (Crossing && dir.sqrMagnitude < 1e-8f) return false;   // 갈 길이 없으면 기다린다
+        if (Crossing && dir.sqrMagnitude < 1e-8f) { _pace = Vector3.zero; return; }   // 갈 길이 없으면 기다린다
         dir = dir.normalized * (Crossing || dist > Stop * K ? 1f : dist < Stop * 0.7f * K ? -0.6f : 0f);
         dir += Apart(2f) * 1.8f;
-        if (dir.sqrMagnitude < 0.05f) return false;
+        if (dir.sqrMagnitude < 0.05f) dir = Vector3.zero;
         Vector3 chest = transform.position + Vector3.up * 0.6f * K;
-        if (!Crossing && Physics.SphereCast(chest, 0.4f * K, dir.normalized, out RaycastHit h, 1.2f * K, ~0, QueryTriggerInteraction.Ignore)
+        if (!Crossing && dir != Vector3.zero && Physics.SphereCast(chest, 0.4f * K, dir.normalized, out RaycastHit h, 1.2f * K, ~0, QueryTriggerInteraction.Ignore)
             && !h.collider.transform.IsChildOf(Target) && h.collider.GetComponentInParent<EtherEnemy>() == null)
             dir = Quaternion.Euler(0f, 80f * _side, 0f) * dir;
 
-        Vector3 next = transform.position + dir.normalized * Speed * K * Time.deltaTime;
+        _pace = Vector3.MoveTowards(_pace, dir.normalized * Speed, 14f * Time.deltaTime);
+        Vector3 next = transform.position + _pace * K * Time.deltaTime;
         next = Keep(next, Crossing ? 0.6f : 0.9f);
         transform.position = new Vector3(next.x, _groundY, next.z);
-        _walk += Time.deltaTime * 13f;
-        return true;
     }
 
     private void Pose(float crouch, float stride, float bite)
     {
-        Body.localPosition = Vector3.down * 0.16f * K * crouch + Vector3.up * Mathf.Sin(_walk * 2f) * 0.03f * K * stride;
+        float sink = Mathf.Clamp(_squash.x.y, -0.1f, 0.24f);
+        crouch = Mathf.Clamp01(crouch + Mathf.Max(0f, sink) * 3f);
+        Body.localPosition = Vector3.down * (0.16f * crouch + sink * 0.5f) * K + Vector3.up * Mathf.Sin(_walk * 2f) * 0.03f * K * stride;
         for (int i = 0; i < _legs.Length; i++)
         {
             if (_legs[i] == null) continue;
-            float phase = _walk + (i < 3 ? 0f : Mathf.PI);
+            // 앞에서 뒤로 물결치듯 조금씩 늦게 딛는다
+            float phase = _walk + (i < 3 ? 0f : Mathf.PI) - 0.28f * (i % 3);
             float swing = Mathf.Sin(phase) * 24f * stride;
-            float lift = Mathf.Max(0f, Mathf.Cos(phase)) * 20f * stride + 14f * crouch;
+            float lift = Mathf.Max(0f, Mathf.Cos(phase)) * 20f * stride + 14f * crouch + 62f * _curl;
             float outward = _legs[i].name.EndsWith("_L") ? -1f : 1f;   // glTF 임포트가 좌우를 뒤집으므로 L은 -X
             // 넓적다리는 들어 올리며 앞뒤로 젓고, 종아리는 그만큼 되접어 발끝이 바닥 가까이 머문다
             _legs[i].localRotation = _legRest[i] * Quaternion.Euler(0f, swing * -outward, outward * lift);

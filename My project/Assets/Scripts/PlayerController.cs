@@ -119,6 +119,13 @@ public class PlayerController : MonoBehaviour
         if (tpsCamera != null) _camTransform = tpsCamera.transform;
         _aimCam = _camTransform != null ? _camTransform.GetComponent<Camera>() : Camera.main;
         if (animator == null) animator = GetComponentInChildren<Animator>();
+        GameSfx.Meter = GetComponent<CharacterController>().height / 1.8f;
+        if (animator != null && animator.isHuman)
+        {
+            _motion = gameObject.AddComponent<PlayerMotion>();
+            _motion.Bind(this, animator, GameSfx.Meter);
+            foreach (var p in animator.parameters) _hasMoveRate |= p.nameHash == MoveRateHash;
+        }
         _weaponHolder = GetComponent<WeaponHolder>();
         _shooter = GetComponent<PlayerShooter>();
         // 스탯이 씬에 없으면 기본값으로 자동 추가(HUD/기력/타임포스가 항상 동작하도록)
@@ -228,6 +235,8 @@ public class PlayerController : MonoBehaviour
 
             _moving = walking;
             _isRunning = false;
+            _planar = walk;
+            SetMoveRate(walkSpeed, WalkStride);
             if (_cc.isGrounded && _verticalVelocity < 0f) _verticalVelocity = -2f;
             _verticalVelocity += gravity * Time.deltaTime;
             _cc.Move((walk + Vector3.up * _verticalVelocity) * Time.deltaTime);
@@ -315,6 +324,10 @@ public class PlayerController : MonoBehaviour
         if (_rollLocked)
             horizontal = transform.forward * (walkSpeed * rollSpeedMultiplier * rollSpeedUp);
 
+        // 곧바로 최고 속도가 되거나 뚝 멈추지 않는다. 조작이 굼떠 보이지 않을 만큼만(약 0.1초)
+        _planar = _rollLocked ? horizontal
+            : Vector3.MoveTowards(_planar, horizontal, runSpeed / (_cc.isGrounded ? 0.11f : 0.3f) * Time.deltaTime);
+
         // --- 회전 ---
         if (_rollLocked)
         {
@@ -329,14 +342,14 @@ public class PlayerController : MonoBehaviour
                 float targetYaw = tpsCamera.Yaw;
                 if (gunForwardAlign) targetYaw -= _poseGunYawOffset * _aimBlend;
                 Quaternion targetRot = Quaternion.Euler(0f, targetYaw, 0f);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
+                TurnTo(targetRot, isAiming ? 1100f : 620f);
             }
         }
         else
         {
             // 비조준 이동 중엔 이동 방향으로 회전
             Quaternion targetRot = Quaternion.LookRotation(moveDir);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
+            TurnTo(targetRot, 760f);
         }
 
         // --- 중력/점프 ---
@@ -344,11 +357,14 @@ public class PlayerController : MonoBehaviour
         {
             if (_verticalVelocity < 0f) _verticalVelocity = -2f;
             if (Keyboard.current.spaceKey.wasPressedThisFrame)
+            {
                 _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                GameSfx.Play(Sfx.Jump);
+            }
         }
         _verticalVelocity += gravity * Time.deltaTime;
 
-        Vector3 velocity = horizontal + Vector3.up * _verticalVelocity;
+        Vector3 velocity = _planar + Vector3.up * _verticalVelocity;
         _cc.Move(velocity * Time.deltaTime);
         float buried = CharacterUnstick.Resolve(_cc, out Collider stuckIn);
         UpdateStuckWatch(horizontal, buried, stuckIn);
@@ -365,6 +381,8 @@ public class PlayerController : MonoBehaviour
             animator.SetFloat(SpeedHash, animSpeed, 0.1f, Time.deltaTime);
             animator.SetBool(IsRunningHash, isRunning);
             animator.SetBool(IsAimingHash, isAiming);
+            if (isRunning) SetMoveRate(runSpeed, RunStride);
+            else SetMoveRate(aimSpeed, WalkStride);
 
             // 다이브 롤: 이동 중 Shift로 발동(기력 소모, 부족하면 불가).
             // 달리기가 상시가 되면서 Shift가 비었으므로 회피를 그쪽으로 옮겼다.
@@ -464,6 +482,32 @@ public class PlayerController : MonoBehaviour
         }
     }
 
+    // ---------- 몸놀림(PlayerMotion)이 보는 것 ----------
+
+    private static readonly int MoveRateHash = Animator.StringToHash("MoveRate");
+    private PlayerMotion _motion;
+    private bool _hasMoveRate;
+    // 클립은 걷기 1.7m/s, 달리기 3.8m/s로 만들어졌다. 실제 속도(2, 5.5)에 맞추되 달리기는 발이 너무 바빠지지 않게 덜 올린다
+    private const float WalkStride = 1.17f, RunStride = 1.3f;
+    private Vector3 _planar;
+    private float _lookWeight = 1f;
+
+    /// <summary>지금 수평으로 움직이는 속도(월드/초).</summary>
+    public Vector3 PlanarVelocity => _planar;
+    public float VerticalVelocity => _verticalVelocity;
+    public bool Grounded => _cc.isGrounded;
+    public bool IsAiming => tpsCamera != null && tpsCamera.IsAiming;
+    public PlayerMotion Motion => _motion;
+
+    /// <summary>걸음의 빠르기를 실제 속도에 맞춘다 — 느려지면 천천히, 뒤로 가면 거꾸로, 공중에서는 거의 멈춘다.</summary>
+    /// <param name="stride">그 속도로 움직일 때 발이 덜 미끄러지는 재생 배율</param>
+    private void SetMoveRate(float full, float stride)
+    {
+        if (!_hasMoveRate) return;
+        float rate = Mathf.Clamp(_planar.magnitude / Mathf.Max(1e-4f, full), 0.55f, 1.15f);
+        animator.SetFloat(MoveRateHash, rate * stride * _motion.Backward * Mathf.Lerp(1f, 0.12f, _motion.Air));
+    }
+
     private Vector2 ReadMoveInput()
     {
         var kb = Keyboard.current;
@@ -484,9 +528,19 @@ public class PlayerController : MonoBehaviour
         if (_stats != null && _stats.IsDead) return; // 쓰러진 채로 조준점을 쳐다보면 목이 꺾인다
 
         // 수직/수평 조준은 LateUpdate의 총열 보정이 담당 → LookAt은 머리 위주로만(자연스러운 시선)
-        animator.SetLookAtWeight(1f, lookAtBodyWeight, 0.9f, 0f, 0.5f); // (전체, 몸, 머리, 눈, 제한)
-        animator.SetLookAtPosition(GetAimPoint());
+        // 등 뒤를 보려고 하면 허리가 한쪽으로 꺾였다가 반대로 튄다 → 몸이 따라 돌 때까지 시선을 푼다
+        Vector3 aim = GetAimPoint(), to = aim - transform.position;
+        to.y = 0f;
+        float off = Vector3.Angle(transform.forward, to);
+        _lookWeight = Mathf.MoveTowards(_lookWeight, Mathf.InverseLerp(115f, 65f, off), 5f * Time.deltaTime);
+        animator.SetLookAtWeight(_lookWeight, lookAtBodyWeight, 0.9f, 0f, 0.5f); // (전체, 몸, 머리, 눈, 제한)
+        animator.SetLookAtPosition(aim);
     }
+
+    /// <summary>부드럽게 돌되, 뒤로 홱 돌 때 한 프레임에 반 바퀴를 건너뛰지 않게 빠르기를 막는다(도/초).</summary>
+    private void TurnTo(Quaternion target, float fastest)
+        => transform.rotation = Quaternion.RotateTowards(transform.rotation,
+            Quaternion.Slerp(transform.rotation, target, rotationSpeed * Time.deltaTime), fastest * Time.deltaTime);
 
     /// <summary>
     /// 조준 보정(실제 TPS 표준 방식). 총 메시의 실제 총열 방향을 측정해:

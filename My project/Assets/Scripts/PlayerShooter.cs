@@ -486,6 +486,8 @@ public class PlayerShooter : MonoBehaviour
         }
 
         GameSfx.Play(Sfx.PlayerFire, pitch: Random.Range(0.95f, 1.05f));
+        if (_motion == null) _motion = GetComponentInParent<PlayerMotion>();
+        if (_motion != null) _motion.Recoil();
 
         _lastFireTime = Time.time;
         if (animator != null && animator.runtimeAnimatorController != null)
@@ -573,6 +575,8 @@ public class PlayerShooter : MonoBehaviour
         }
     }
 
+    private PlayerMotion _motion;
+
     /// <summary>
     /// 빠른 재장전 시도(재장전 중 R).
     ///
@@ -591,9 +595,9 @@ public class PlayerShooter : MonoBehaviour
         if (_arSuccess)
         {
             FinishReload(cutMotion: true);
-            GameSfx.Play(Sfx.Reload, 1f, 1.6f);   // 같은 소리를 높게 — "빨리 끝났다"는 신호
+            GameSfx.Play(Sfx.ReloadPerfect);
         }
-        else GameSfx.Play(Sfx.Reload, 0.5f, 0.55f);
+        else GameSfx.Play(Sfx.ReloadFail);
     }
 
     /// <summary>

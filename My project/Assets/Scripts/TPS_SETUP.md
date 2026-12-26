@@ -14,7 +14,7 @@ New Input System + URP 기준. 아래 순서대로 에디터에서 연결하면 
 - `BossClone.cs` — 분신 처형 패턴의 분신(보스 모델 복제 껍데기, 피해를 받지 않는 표적)
 - `BossMeteor.cs` — 하늘에서 떨어지는 낙하물(레이저 강우 / 구체) / `BossOrb.cs` — 3단계 레이저 구체 투사체
 - `BossHitbox.cs` — 보스 부위 히트박스(머리/몸통/팔다리 데미지 배율)
-- `GameSfx.cs` — **임시** 효과음(파형을 코드로 합성) / `GameSfxOverrides.cs` — 진짜 클립으로 교체하는 지점
+- `GameSfx.cs` — 효과음 / `GameSfxOverrides.cs` — 진짜 클립으로 교체하는 지점
 
 ## 1. 플레이어 준비
 1. `Resources/Player/source/Idle.fbx`를 Hierarchy로 드래그.
@@ -405,10 +405,10 @@ Animator가 없어도 이동/조준/발사는 정상 동작한다.
 
 1. 씬의 `GameSfxOverrides`로 직접 지정한 클립
 2. `Assets/Resources/Sounds/`에 있는 **진짜 음원**(`GameSfx.ResourceName`에 적힌 이름으로 자동 로드)
-3. 없으면 **파형을 코드로 합성**한 임시 사운드
+3. `Assets/Resources/Sounds/Sfx/<종류>_<번호>.wav` — 상황별로 합성해 구워 둔 효과음. 번호가 여럿이면 번갈아 난다
 
-덕분에 음원을 구한 종류만 파일을 넣으면 되고, 나머지는 합성음으로 계속 굴러간다.
-씬에 아무것도 붙일 필요가 없으며, 첫 재생 때 준비되고 16개짜리 보이스 풀을 돌려쓴다.
+씬에 아무것도 붙일 필요가 없으며, 첫 재생 때 준비되고 32개짜리 보이스 풀을 돌려쓴다.
+멀리서 나는 소리는 플레이어 키(`GameSfx.Meter`)를 기준으로 작아진다.
 
 현재 들어와 있는 진짜 음원:
 
@@ -440,21 +440,18 @@ Animator가 없어도 이동/조준/발사는 정상 동작한다.
 페이드는 `timeScale`과 무관하게 돈다. 곡별 볼륨은 `GameMusic.TrackVolume`.
 예전 전투곡 `Echoes of the Void.mp3`는 더 이상 쓰이지 않는다.
 
-### 효과음 목록 (합성음 기준)
+### 효과음 만들기 (`My project/Tools/make_sfx.py`)
 
-| 종류 | 소리 | 울리는 곳 |
-|---|---|---|
-| `PlayerFire` / `GhostFire` | 짧은 하강 스윕 | 플레이어 발사 / 협공(과거의 나) 발사 |
-| `Impact` / `CritImpact` | **진짜 음원** | 탄착 / **약점(머리) 명중** |
-| `Reload` | 딸깍 두 번 | 재장전 시작 |
-| `PlayerHurt` | 낮은 둔탁음 | 피격(구르기로 흘리면 안 울림) |
-| `TimeSupport` | 위로 훑는 워프음 | 협공 발동 (시간역행은 **무음**) |
-| `BossCharge` / `BossLaser` | 차오르는 상승음 / **진짜 음원** | 레이저 충전 · 발사, 분신 일제 사격 |
-| `BossSwing` | 휘두르는 바람소리 | 할퀴기(마무리 타는 피치가 낮다), 돌진의 X자 마무리 |
-| `BossRush` | **진짜 음원** | 돌진 개시(할퀴기와 다른 소리) |
-| `BossTeleport` | **진짜 음원** | 사라질 때 높게 / 나타날 때 낮게 |
-| `BossRoar` | **진짜 음원** | 보스 등장 컷신 |
-| `MeteorImpact` / `BossDeath` | 폭발음 / 길게 꺼지는 신음 | 운석 착탄 / 보스 처치 |
+`python -X utf8 make_sfx.py`로 전부, `make_sfx.py Step Door`처럼 이름을 주면 그것만 다시 굽는다(numpy, scipy 필요).
+함수 이름이 `Sfx` 종류의 이름이고, `@sound(변주 수, 세기 dB)`로 변주와 크기를 정한다.
+
+| 묶음 | 예 |
+|---|---|
+| 발·몸 | 바닥별 발소리(`Footsteps.Ground`: 금속·풀·바위·얼음), 점프, 착지, 구르기, 피격 |
+| 맞는 소리 | 살(`HitFlesh`)·금속·수정·보호막이 따로다. 적마다 `HitSound`/`DeathSound`로 고른다 |
+| 하수인 보스 | 우는 소리는 `MinionBoss.Cry`, 바닥을 치는 소리는 `GroundSound` |
+| 장치 | 문, 스위치, 전지, 소켓, 거울, 발판, 경보, 음성 기록 |
+| 화면 | 메뉴 이동, 강화, 대사 글자(`TextTick`), 안내 |
 
 ### 남은 종류를 진짜 사운드로 교체하기
 
@@ -467,8 +464,7 @@ Animator가 없어도 이동/조준/발사는 정상 동작한다.
 
 전체 음량은 `GameSfxOverrides`의 `Master Volume`(플레이 중에도 즉시 반영)에서 조절한다.
 
-> 종류를 추가하려면 `Sfx` enum에 항목을 넣고 `GameSfx.Build`/`DefaultVolume`에 정의를 더한다.
-> 발사음처럼 초당 여러 번 울리는 소리는 `DefaultVolume`에서 작게 잡아 두었다.
+> 종류를 추가하려면 `Sfx` enum의 맨 뒤에 항목을 넣고 `make_sfx.py`에 같은 이름의 함수를 더해 굽는다.
 
 ## 10. 원형 아레나 낙하 방지
 
@@ -981,7 +977,7 @@ PlayerPrefs에 저장돼 다음 실행에도 유지되고, 게임 시작 때(타
 ## 빌드 정보 (이름·버전·아이콘)
 
 `Scripts/Editor/BuildInfoSetup.cs`의 상수에서 정한다 — 제품 이름 **Chrono Break**, 회사 **Jaycoap**,
-버전 **1.5.0**, 아이콘 `Assets/Icon/ChronoBreak_Icon.png` — 픽셀 단위로 빛을 계산해 그린 사실풍 그림:
+버전 **1.6.0**, 아이콘 `Assets/Icon/ChronoBreak_Icon.png` — 픽셀 단위로 빛을 계산해 그린 사실풍 그림:
 두 쪽으로 갈라진 푸른 폭풍 행성(ALPHAZIA-1)과
 그 틈에서 빛나는 에테르 핵(단면은 지각 → 마그마 → 핵 층), 갈라진 곳 주변의 용암 균열, 음영 입힌 파편,
 성운·별 배경과 블룸, 바깥의 가는 홀로그램 되감기 링(관리자의 시간 되돌리기).
@@ -1028,6 +1024,21 @@ PlayerPrefs에 저장돼 다음 실행에도 유지되고, 게임 시작 때(타
 - **디스트로이어 후반** `BossController.Barrage.cs`: 최종장에서 체력 70% 아래로 내려가면 탄막 패턴 여섯 가지로 바뀐다. 탄은 `BulletField`, 효과는 `BossController.Fx.cs`.
 - 플레이어가 쓰러져 있는 동안(`PlayerStats.Down`)에는 적·보스·퍼즐이 피해를 받지 않는다 — 함께 쓰러져도 클리어가 되지 않는다.
 - 협공(G)이 꼭 필요한 쌍둥이 결정 앞에서는 타임포스가 30까지 저절로 찬다(`TwinCrystal`).
+
+### 1.6.0에서 더한 것
+
+효과음을 상황마다 다르게, 플레이어와 적의 몸놀림을 자연스럽게.
+
+| 파일 | 하는 일 |
+|---|---|
+| `Tools/make_sfx.py` → `Resources/Sounds/Sfx` | 상황별 효과음(9장 참고) |
+| `PlayerMotion.cs` | 클립 위에 얹는 몸놀림: 옆·뒤로 걸을 때 다리 방향, 출발·정지 쏠림, 발 고정, 점프·착지, 피격·반동, 발소리. `PlayerController`가 스스로 붙인다 |
+| `Spring3.cs` | 출렁임(감쇠 용수철). `Kick`으로 치고 `Step`으로 푼다 |
+| `Planets/HumanRig.cs` | 사람형 적·보스: 관절마다 늦게 따라오는 몫, 움찔(`Kick`), 시선(`gaze`), 쏠림, 제자리 돌기 |
+| `EtherEnemy.cs` | 쓰러지는 동작 `DyingTime`/`Dying(u)`, 움찔 `Flinch`, 되감기로 살아날 때 `Revived` |
+
+- 걷기·달리기 클립에는 `MoveRate` 파라미터가 걸려 있다. 이동 속도를 바꾸면 `PlayerController`의 `WalkStride`/`RunStride`도 맞춘다. 애니메이터는 메뉴(`PlayerAnimatorSetup`)로 다시 만든다.
+- 등 뒤로 시점을 급히 돌리면 시선(LookAt)을 풀고 몸이 먼저 돈다. 이 처리를 빼면 총 방향의 앞뒤 판정이 매 프레임 뒤집혀 몸이 떨린다.
 
 ### 1.5.0에서 더한 것
 

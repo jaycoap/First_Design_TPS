@@ -79,7 +79,7 @@ public class Chapter2Controller : ChapterController
                                     "So I have to hit them together.\n...I can leave one of them to my past self.");
                     yield return Crystals();
                     if (_relayScreen != null) _relayScreen.enabled = true;
-                    GameSfx.Play(Sfx.TimeSupport);
+                    GameSfx.Play(Sfx.ScreenOn);
                     yield return Arcana("중계기 전력이 돌아왔습니다. 관측 기록을 복구합니다.\n…드론이 더 몰려옵니다.",
                                         "Relay power restored. Recovering the observation records.\n...More drones are coming.");
                     break;

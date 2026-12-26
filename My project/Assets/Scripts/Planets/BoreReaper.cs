@@ -18,6 +18,9 @@ public class BoreReaper : HumanBoss
     protected override float MaxHealth => 2300f;
     protected override Color Tint => new Color(1f, 0.25f, 0.18f);
     protected override PatternFx.Theme Fx => PatternFx.Rock;
+    public override Sfx Cry => Sfx.BeastRoar;
+    protected override Sfx HitSound => Sfx.HitStone;
+    protected override Sfx GroundSound => Sfx.RockCrash;
     protected override int PatternCount => 4;
     protected override string ModelPath => "Planets/boss_rubra";
     protected override float Radius => 0.9f;
@@ -61,7 +64,7 @@ public class BoreReaper : HumanBoss
         rig.onStep = () =>
         {
             PatternFx.Puff(transform.position, Fx, K, 2, 1.1f);
-            GameSfx.PlayAt(Sfx.MeteorImpact, transform.position, volume: 0.12f, pitch: 0.75f);
+            GameSfx.PlayAt(Sfx.HeavyStep, transform.position);
         };
         var p = Model.Parts("Drill_R", "Hand_L");
         _drill = p[0];
@@ -122,7 +125,7 @@ public class BoreReaper : HumanBoss
             // 파고든다
             Locked = true;
             Rig.Act(DrillDown, 0.3f);
-            GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.6f, pitch: 0.55f);
+            GameSfx.PlayAt(Sfx.DrillRev, BodyCenter);
             yield return Wait(i == 0 ? 0.55f : 0.35f);
             PatternFx.Slam(transform.position, 1.9f, Fx, K);
             Shake(0.35f);
@@ -163,7 +166,7 @@ public class BoreReaper : HumanBoss
             yield return Strike(at, 2.4f, 0.62f, 26f, () => Shake(0.8f));
             PatternFx.Column(at, 5f, 1.6f, Tint, 0.5f, K);
             PatternFx.Debris(at, Fx, K, 16, 8f);
-            GameSfx.PlayAt(Sfx.BossRush, at, volume: 0.8f, pitch: 0.7f);
+            GameSfx.PlayAt(Sfx.DrillBurst, at);
             Trails(true);
             float top = Mathf.Min(2.6f, Headroom);
             for (float t = 0f; t < 1f; t += Time.deltaTime / 0.18f) { Air = Mathf.Lerp(Deep * 0.7f, top, 1f - (1f - t) * (1f - t)); yield return null; }
@@ -187,7 +190,7 @@ public class BoreReaper : HumanBoss
         for (int i = 0; i < n; i++)
         {
             Rig.Act(Brace, 0.35f);
-            GameSfx.PlayAt(Sfx.BossRoar, BodyCenter, volume: 0.5f, pitch: 1.15f);
+            GameSfx.PlayAt(Sfx.BeastRoar, BodyCenter, volume: 0.8f, pitch: 1.15f);
             float wind = i == 0 ? 1.1f : 0.8f;
             // 앞쪽은 나를 따라 돌고, 마지막 0.6초는 방향을 굳힌다
             for (float t = 0f; t < wind - 0.6f; t += Time.deltaTime) { Rig.tremble = 0.5f * t; yield return null; }
@@ -204,7 +207,7 @@ public class BoreReaper : HumanBoss
             }
             yield return lane;
             Rig.tremble = 0f;
-            GameSfx.PlayAt(Sfx.BossRush, from, volume: 0.9f, pitch: 0.7f);
+            GameSfx.PlayAt(Sfx.DrillThrust, from, pitch: 0.85f);
             PatternFx.Slam(from, 1.4f, Fx, K);
             Trails(true);
             bool hit = false;
@@ -241,7 +244,7 @@ public class BoreReaper : HumanBoss
             Trails(false);
             // 벽을 들이받는다
             Shake(0.8f);
-            GameSfx.PlayAt(Sfx.MeteorImpact, transform.position, volume: 0.8f, pitch: 0.7f);
+            GameSfx.PlayAt(Sfx.RockCrash, transform.position);
             PatternFx.Slam(transform.position + dir * K, 1.8f, Fx, K);
             Rig.Act(Kneel, 0.2f, true);
             yield return Wait(i == n - 1 ? 1.4f : 0.5f);
@@ -269,7 +272,7 @@ public class BoreReaper : HumanBoss
             }
             Rig.Act(ClawDown, 0.13f, true);
             Trails(true);
-            GameSfx.PlayAt(Sfx.BossSwing, BodyCenter, volume: 0.7f, pitch: 0.8f);
+            GameSfx.PlayAt(Sfx.ClawRip, BodyCenter);
             Vector3 f = transform.forward, r = transform.right;
             for (int c = -1; c <= 1; c++)   // 발톱 세 갈래
                 PatternFx.Arc(BodyCenter + Vector3.up * c * 0.28f * K, (-r + f * 0.3f + Vector3.up * 0.8f).normalized, (r + f * 0.4f - Vector3.up * 0.7f).normalized, 2.4f, Tint, 0.28f, 0.3f, K);
@@ -282,7 +285,7 @@ public class BoreReaper : HumanBoss
         // 드릴 찌르기
         _drillWant = 1f;
         Rig.Act(DrillBack, 0.4f);
-        GameSfx.PlayAt(Sfx.BossCharge, BodyCenter, volume: 0.8f, pitch: 0.7f);
+        GameSfx.PlayAt(Sfx.DrillRev, BodyCenter, pitch: 1.15f);
         for (float t = 0f; t < 0.4f; t += Time.deltaTime) { PatternFx.Gather(DrillTip, 1.6f, Fx, K, 110f); yield return null; }
         {
             Vector3 dir = ToPlayer, from = transform.position, to = Clip(from, dir, 8f, Radius + 0.3f), end = Clip(from, dir, 10.5f);
@@ -292,7 +295,7 @@ public class BoreReaper : HumanBoss
             Rig.Act(DrillThrust, 0.1f, true);
             Trails(true);
             PatternFx.Scar(from, end, Tint, 0.9f, 1.2f, K);
-            GameSfx.PlayAt(Sfx.BossRush, from, volume: 0.9f, pitch: 0.9f);
+            GameSfx.PlayAt(Sfx.DrillThrust, from);
             yield return Dash(to, 0.2f);
             Trails(false);
             Shake(0.5f);
@@ -306,7 +309,7 @@ public class BoreReaper : HumanBoss
         Vector3 rip = transform.position + transform.forward * 1.6f * K;
         PatternFx.Slam(rip, 2.2f, Fx, K);
         Shake(0.5f);
-        GameSfx.PlayAt(Sfx.MeteorImpact, rip, volume: 0.7f, pitch: 0.8f);
+        GameSfx.PlayAt(Sfx.RockCrash, rip, volume: 0.8f, pitch: 1.1f);
         Rig.Act(Uppercut, 0.18f, true);
         float yaw = YawTo(rip, PlayerFlat);
         int waves = Enraged ? 3 : 2, n = 7;
@@ -329,7 +332,7 @@ public class BoreReaper : HumanBoss
         Rig.Act(DrillDown, 0.4f);
         yield return Wait(0.45f);
         PatternFx.Slam(DrillFoot, 1.6f, Fx, K);
-        GameSfx.PlayAt(Sfx.BossRoar, BodyCenter, volume: 0.6f, pitch: 0.7f);
+        GameSfx.PlayAt(Sfx.DrillBurst, BodyCenter, pitch: 0.85f);
         float time = Enraged ? 5f : 4f, gap = Enraged ? 0.2f : 0.28f, next = 0f, nextFx = 0f;
         int count = 0;
         for (float t = 0f; t < time; t += Time.deltaTime)
